@@ -5,6 +5,7 @@ Arranque:  uv run streamlit run app.py
 
 import logging
 import re
+from contextlib import closing
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -19,6 +20,8 @@ from empleo.fuentes import construir_fuentes
 from empleo.fuentes.google_empleos import es_de_portal
 
 NOMBRES_FUENTES = {"google_empleos": "Google Empleos", "demo": "Demostración"}
+PENDIENTES = ("Sin revisar", "Interesa")
+BOTONES_ESTADO = {"Interesa": "Me interesa", "Aplicada": "Aplicada", "Descartada": "Descartar"}
 
 
 @st.cache_resource
@@ -82,6 +85,24 @@ def elegir(id_oferta: int | None) -> None:
     st.session_state["version_tabla"] = st.session_state.get("version_tabla", 0) + 1
 
 
+def marcar(id_oferta: int, estado: str, siguiente: int) -> None:
+    """Guarda el estado y abre la oferta siguiente.
+
+    Los botones se atienden en otro hilo, y SQLite no deja compartir la conexión: se abre otra.
+    """
+    with closing(db.conectar(config.ruta_bd)) as conexion:
+        db.cambiar_estado(conexion, id_oferta, estado)
+    st.session_state["sin_subir"] = True
+    st.toast(f"Oferta guardada como «{estado}»")
+    elegir(siguiente)
+
+
+def anotar(id_oferta: int, clave: str) -> None:
+    with closing(db.conectar(config.ruta_bd)) as conexion:
+        db.guardar_notas(conexion, id_oferta, st.session_state[clave])
+    st.session_state["sin_subir"] = True
+
+
 def mostrar_oferta(oferta: dict, ids: list[int]) -> None:
     """Panel de lectura: la oferta completa, sus enlaces y los botones para pasar a otra."""
     posicion = ids.index(oferta["id"])
@@ -98,6 +119,8 @@ def mostrar_oferta(oferta: dict, ids: list[int]) -> None:
     st.text(" · ".join(d for d in datos if d))
     if oferta["fecha_publicacion"]:
         st.caption(f"Publicada: {literal(oferta['fecha_publicacion'])}")
+    if oferta["caducada"]:
+        st.caption("El enlace principal ya no existe.")
 
     # Los enlaces van antes de la descripción para no tener que bajar hasta el final.
     enlaces = dict.fromkeys([oferta["url"], *oferta["enlaces_alternativos"].split("\n")])
@@ -108,8 +131,26 @@ def mostrar_oferta(oferta: dict, ids: list[int]) -> None:
     if not validos:
         st.caption("Esta oferta no tiene ningún enlace válido.")
 
-    with st.container(height=450):
+    # El estado actual sale resaltado. Al marcar una oferta se pasa a la siguiente.
+    id_siguiente = ids[min(posicion + 1, len(ids) - 1)]
+    with st.container(horizontal=True):
+        for estado, etiqueta in BOTONES_ESTADO.items():
+            actual = oferta["estado"] == estado
+            st.button(etiqueta, key=f"marcar-{estado}", type="primary" if actual else "secondary",
+                      disabled=actual, on_click=marcar, args=(oferta["id"], estado, id_siguiente))
+        if oferta["estado"] != "Sin revisar":
+            st.button("Volver a sin revisar", key="marcar-Sin revisar", type="tertiary",
+                      on_click=marcar, args=(oferta["id"], "Sin revisar", id_siguiente))
+    if oferta["fecha_estado"]:
+        st.caption(f"{oferta['estado']} desde el {fecha_corta(oferta['fecha_estado'])}")
+
+    with st.container(height=400):
         st.text(oferta["descripcion"] or "Esta oferta no trae descripción.")
+
+    clave_notas = f"notas-{oferta['id']}"
+    st.session_state.setdefault(clave_notas, oferta["notas"])
+    st.text_area("Notas", key=clave_notas, height=80, on_change=anotar,
+                 args=(oferta["id"], clave_notas))
 
 
 # ---------- Barra lateral: lanzar la búsqueda ----------
@@ -135,12 +176,23 @@ with st.sidebar:
                           state="error" if hay_errores else "complete", expanded=False)
         try:
             historial.subir(conn, config.ruta_bd, claves)
+            st.session_state["sin_subir"] = False
         except historial.HistorialError as error:
             st.error(f"Las ofertas nuevas no se han copiado a GitHub: {error}. Se perderán si "
                      "la app se reinicia; vuelve a buscar para reintentarlo.")
         gastadas = sum(getattr(f, "busquedas_hechas", 0) for f in fuentes)
         if gastadas:
             st.session_state["busquedas_serpapi"] = gastadas
+
+    if claves["DATOS_REPO"]:  # solo en la nube: en local ya está todo en el disco
+        if st.button("Guardar estados y notas en GitHub", width="stretch"):
+            try:
+                historial.subir(conn, config.ruta_bd, claves)
+                st.session_state["sin_subir"] = False
+            except historial.HistorialError as error:
+                st.error(f"No se han podido guardar en GitHub: {error}.")
+        if st.session_state.get("sin_subir"):
+            st.warning("Tienes cambios sin guardar en GitHub. Se perderán si la app se reinicia.")
 
     ultima = db.ultima_ejecucion(conn)
     if ultima:
@@ -168,22 +220,29 @@ ofertas["nueva"] = ofertas["ejecucion_alta"] == id_ultima
 excluidos = (config.fuentes.get("google_empleos") or {}).get("portales_excluidos") or []
 oculta = (ofertas["caducada"] != "") | ofertas["url"].map(
     lambda url: es_de_portal("", url, excluidos))
+oculta &= ofertas["estado"] != "Aplicada"  # lo que has solicitado no desaparece
 
-c1, c2, c3 = st.columns(3)
+c1, c2, c3, c4 = st.columns(4)
 c1.metric("Nuevas en la última búsqueda", int((ofertas["nueva"] & ~oculta).sum()))
-c2.metric("Ofertas guardadas", len(ofertas))
-c3.metric("Última búsqueda", fecha_corta(ultima["fin"]) if ultima else "—")
+c2.metric("Sin revisar", int(((ofertas["estado"] == "Sin revisar") & ~oculta).sum()))
+c3.metric("Ofertas guardadas", len(ofertas))
+c4.metric("Última búsqueda", fecha_corta(ultima["fin"]) if ultima else "—")
 
-f1, f2, f3 = st.columns([1, 2, 2])
+f1, f2, f3, f4 = st.columns([3, 3, 4, 4])
 solo_nuevas = f1.checkbox("Solo nuevas", value=False)
 mostrar_ocultas = f1.checkbox(
     f"Mostrar ocultas ({int(oculta.sum())})", value=False,
     help="Ofertas que ya no existen en su portal o que están en un portal excluido.")
 portales = sorted(p for p in ofertas["portal"].unique() if p)
-elegidos = f2.multiselect("Portal", portales)
-texto = f3.text_input("Buscar en título o empresa")
+estado_elegido = f2.selectbox("Estado", ["Pendientes", *db.ESTADOS, "Todas"],
+                              help="Pendientes: sin revisar y las que te interesan.")
+elegidos = f3.multiselect("Portal", portales)
+texto = f4.text_input("Buscar en título o empresa")
 
 vista = ofertas if mostrar_ocultas else ofertas[~oculta]
+if estado_elegido != "Todas":
+    estados = PENDIENTES if estado_elegido == "Pendientes" else (estado_elegido,)
+    vista = vista[vista["estado"].isin(estados)]
 if solo_nuevas:
     vista = vista[vista["nueva"]]
 if elegidos:
@@ -220,8 +279,8 @@ def al_marcar_fila() -> None:
 zona_tabla, zona_oferta = st.columns([3, 2])
 with zona_tabla:
     st.dataframe(
-        vista[["nueva", "titulo", "empresa", "ubicacion", "modalidad", "salario", "portal",
-               "fecha_publicacion", "encontrada", "url", "alternativa"]],
+        vista[["nueva", "estado", "titulo", "empresa", "ubicacion", "modalidad", "salario",
+               "portal", "fecha_publicacion", "encontrada", "url", "alternativa"]],
         hide_index=True,
         width="stretch",
         height=600,
@@ -231,6 +290,7 @@ with zona_tabla:
         selection_default={"selection": {"rows": [ids.index(elegida)] if elegida else []}},
         column_config={
             "nueva": st.column_config.CheckboxColumn("Nueva", width="small"),
+            "estado": st.column_config.TextColumn("Estado", width="small"),
             "titulo": st.column_config.TextColumn("Puesto", width="medium"),
             "empresa": "Empresa",
             "ubicacion": "Ubicación",
@@ -252,3 +312,5 @@ with zona_oferta:
         mostrar_oferta(ofertas[ofertas["id"] == elegida].iloc[0].to_dict(), ids)
     elif ids:
         st.info("Marca la casilla de una fila para leer aquí la oferta.")
+    else:
+        st.info("No hay ofertas con estos filtros.")

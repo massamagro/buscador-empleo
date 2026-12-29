@@ -1,5 +1,8 @@
+import sqlite3
 import time
 from datetime import UTC, datetime
+
+import pytest
 
 from empleo import db
 from empleo.modelo import Oferta
@@ -46,7 +49,6 @@ def test_misma_id_en_fuentes_distintas_son_ofertas_distintas(tmp_path):
 
 
 def test_base_de_datos_antigua_recibe_la_columna_nueva(tmp_path):
-    import sqlite3
     ruta = tmp_path / "vieja.db"
     vieja = sqlite3.connect(ruta)
     esquema_v01 = db.ESQUEMA.replace(
@@ -68,3 +70,50 @@ def test_la_hora_es_la_de_espana_aunque_el_servidor_use_utc(monkeypatch):
         monkeypatch.undo()
         time.tzset()
     assert round(diferencia.total_seconds() / 3600) in (1, 2)  # invierno o verano
+
+
+def test_cambiar_estado_y_notas_sobreviven_a_otra_busqueda_y_a_un_reinicio(tmp_path):
+    ruta = tmp_path / "t.db"
+    conn = db.conectar(ruta)
+    db.guardar_oferta(conn, oferta(), 1, "p", "2026-10-07T10:00:00")
+    db.cambiar_estado(conn, 1, "Aplicada")
+    db.guardar_notas(conn, 1, "Llamar el lunes")
+    db.guardar_oferta(conn, oferta(), 2, "p", "2026-10-08T10:00:00")
+    conn.commit()
+    conn.close()
+
+    conn = db.conectar(ruta)
+    fila = db.listar_ofertas(conn)[0]
+    assert (fila["estado"], fila["notas"]) == ("Aplicada", "Llamar el lunes")
+    assert fila["fecha_estado"]
+    db.cambiar_estado(conn, 1, "Sin revisar")
+    assert db.listar_ofertas(conn)[0]["fecha_estado"] == ""
+    with pytest.raises(ValueError):
+        db.cambiar_estado(conn, 1, "Otro")
+
+
+def test_antes_de_actualizar_una_base_antigua_guarda_una_copia(tmp_path):
+    ruta = tmp_path / "empleo.db"
+    vieja = sqlite3.connect(ruta)
+    vieja.executescript("\n".join(
+        linea for linea in db.ESQUEMA.splitlines() if "fecha_estado" not in linea))
+    db.guardar_oferta(vieja, oferta(), 1, "p", "t")
+    vieja.commit()
+    vieja.close()
+
+    for _ in range(2):  # la segunda vez ya está al día y no se copia de nuevo
+        conn = db.conectar(ruta)
+        assert [o["titulo"] for o in db.listar_ofertas(conn)] == ["Puesto original"]
+        conn.close()
+
+    copias = list((tmp_path / "copias").iterdir())
+    assert len(copias) == 1
+    copia = sqlite3.connect(copias[0])
+    assert copia.execute("SELECT titulo FROM ofertas").fetchall() == [("Puesto original",)]
+    assert "fecha_estado" not in {f[1] for f in copia.execute("PRAGMA table_info(ofertas)")}
+    copia.close()
+
+
+def test_una_base_nueva_no_genera_copias(tmp_path):
+    db.conectar(tmp_path / "empleo.db").close()
+    assert not (tmp_path / "copias").exists()

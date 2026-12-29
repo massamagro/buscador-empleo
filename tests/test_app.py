@@ -131,3 +131,49 @@ def test_panel_sin_descripcion_ni_enlaces_seguros(tmp_path, monkeypatch):
     assert app.subheader[0].value == r"\*Growth\* \[x\]\(y\)"
     assert enlaces(app) == []
     assert "no trae descripción" in app.text[-1].value
+
+
+def test_descartar_pasa_a_la_siguiente_y_se_puede_deshacer(tmp_path, monkeypatch):
+    app = elegir(abrir_con_ofertas(tmp_path, monkeypatch, {}, {}, {}), 3)
+    app.button(key="marcar-Descartada").click().run()
+    assert app.subheader[0].value == "Puesto 2"
+    assert list(app.dataframe[0].value["titulo"]) == ["Puesto 2", "Puesto 1"]
+    assert app.metric[1].value == "2"
+
+    app.selectbox[0].set_value("Descartada").run()
+    elegir(app, 3)
+    app.button(key="marcar-Sin revisar").click().run()
+    assert app.dataframe[0].value.empty and not app.exception
+    app.selectbox[0].set_value("Pendientes").run()
+    assert len(app.dataframe[0].value) == 3
+
+
+def test_marcar_la_ultima_oferta_de_la_lista(tmp_path, monkeypatch):
+    app = elegir(abrir_con_ofertas(tmp_path, monkeypatch, {}, {}), 1)
+    app.button(key="marcar-Interesa").click().run()
+    assert app.subheader[0].value == "Puesto 1"  # sigue pendiente y no hay más detrás
+    assert app.button(key="marcar-Interesa").disabled
+    app.button(key="marcar-Descartada").click().run()
+    assert not app.exception and not app.subheader
+
+
+def test_las_notas_se_guardan_solas(tmp_path, monkeypatch):
+    app = elegir(abrir_con_ofertas(tmp_path, monkeypatch, {}, {}), 2)
+    # Escribir y pulsar «Siguiente» sin salir antes del cuadro no pierde la nota.
+    app.text_area[0].set_value("Llamar el lunes")
+    app.button(key="siguiente").click().run()
+    assert app.text_area[0].value == ""
+    app.button(key="anterior").click().run()
+    assert app.text_area[0].value == "Llamar el lunes"
+
+    nueva = elegir(AppTest.from_file(str(RAIZ / "app.py"), default_timeout=30).run(), 2)
+    assert nueva.text_area[0].value == "Llamar el lunes"
+
+
+def test_una_aplicada_sigue_visible_aunque_caduque(tmp_path, monkeypatch):
+    app = elegir(abrir_con_ofertas(tmp_path, monkeypatch, {}, {}), 2)
+    app.button(key="marcar-Aplicada").click().run()
+    with sqlite3.connect(tmp_path / "datos" / "empleo.db") as conn:
+        conn.execute("UPDATE ofertas SET caducada = 't'")
+    app.selectbox[0].set_value("Aplicada").run()
+    assert list(app.dataframe[0].value["titulo"]) == ["Puesto 2"]

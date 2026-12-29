@@ -45,6 +45,10 @@ Se abre el navegador. Pulsa **Buscar ofertas** en la barra lateral. Para cerrar,
 
 Marca la casilla de una fila para leer la oferta completa junto a la tabla, con todos sus enlaces. **Anterior** y **Siguiente** pasan a otra oferta de la lista filtrada.
 
+Marca cada oferta como **Me interesa**, **Aplicada** o **Descartar** y añade notas; se guardan solas y la app pasa a la siguiente. La lista muestra las pendientes (sin revisar y las que te interesan). Para ver las demás o recuperar una descartada, cambia el filtro **Estado**. Las aplicadas siguen visibles aunque el enlace caduque.
+
+Cuando una versión nueva necesita cambiar la estructura de la base de datos, la app guarda antes una copia en `datos/copias/`.
+
 Al terminar cada búsqueda, la app comprueba los enlaces guardados y oculta las ofertas que ya no existen (el portal responde 404 o 410). No se borran: marca **Mostrar ocultas** para verlas. Algunos portales (Jooble, BeBee, Indeed…) no permiten comprobarlo y sus ofertas se siguen mostrando. Para ignorar un portal entero, añádelo a `portales_excluidos` en `config.yaml`.
 
 Las ofertas se guardan en `datos/empleo.db`. No borres esa carpeta si quieres conservar el historial.
@@ -62,6 +66,8 @@ El disco de Streamlit Cloud no es permanente, así que la app guarda una copia d
    DATOS_REPO = "tu_usuario/buscador-empleo-datos"
    DATOS_TOKEN = "el token del paso 2"
    ```
+
+   Los estados y las notas se suben con cada búsqueda o al pulsar **Guardar estados y notas en GitHub**. Hazlo antes de cerrar la app.
 
 4. En cuanto se publique, abre **Share** y limita la app a tu email. Si no, cualquiera con el enlace puede gastar tus búsquedas.
 

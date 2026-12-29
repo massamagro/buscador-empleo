@@ -13,6 +13,8 @@ from zoneinfo import ZoneInfo
 
 ZONA = ZoneInfo("Europe/Madrid")
 
+ESTADOS = ("Sin revisar", "Interesa", "Aplicada", "Descartada")
+
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS ejecuciones (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -48,6 +50,7 @@ CREATE TABLE IF NOT EXISTS ofertas (
     -- Tuyos (ninguna búsqueda los toca)
     estado                 TEXT NOT NULL DEFAULT 'Sin revisar',
     notas                  TEXT NOT NULL DEFAULT '',
+    fecha_estado           TEXT NOT NULL DEFAULT '',  -- cuándo elegiste el estado
     UNIQUE (fuente, id_externo)
 );
 """
@@ -58,6 +61,7 @@ MIGRACIONES = {
     "enlaces_alternativos": "ALTER TABLE ofertas ADD COLUMN enlaces_alternativos "
                             "TEXT NOT NULL DEFAULT ''",
     "caducada": "ALTER TABLE ofertas ADD COLUMN caducada TEXT NOT NULL DEFAULT ''",
+    "fecha_estado": "ALTER TABLE ofertas ADD COLUMN fecha_estado TEXT NOT NULL DEFAULT ''",
 }
 
 
@@ -73,11 +77,24 @@ def conectar(ruta: str | Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.executescript(ESQUEMA)
     existentes = {fila["name"] for fila in conn.execute("PRAGMA table_info(ofertas)")}
-    for columna, sentencia in MIGRACIONES.items():
-        if columna not in existentes:
-            conn.execute(sentencia)
+    pendientes = [s for columna, s in MIGRACIONES.items() if columna not in existentes]
+    if pendientes:
+        _copiar(conn, ruta)
+    for sentencia in pendientes:
+        conn.execute(sentencia)
     conn.commit()
     return conn
+
+
+def _copiar(conn: sqlite3.Connection, ruta: Path) -> None:
+    """Copia la base de datos en `copias/` antes de cambiar su estructura."""
+    carpeta = ruta.parent / "copias"
+    carpeta.mkdir(exist_ok=True)
+    destino = sqlite3.connect(carpeta / f"{ruta.stem}-{ahora().replace(':', '')}.db")
+    try:
+        conn.backup(destino)
+    finally:
+        destino.close()
 
 
 def iniciar_ejecucion(conn: sqlite3.Connection, inicio: str, perfiles: list[str]) -> int:
@@ -127,6 +144,21 @@ def guardar_oferta(conn, oferta, ejecucion_id: int, perfil: str, ahora: str) -> 
         (ahora, ejecucion_id, oferta.fuente, oferta.id_externo),
     )
     return False
+
+
+def cambiar_estado(conn: sqlite3.Connection, id_oferta: int, estado: str) -> None:
+    """Guarda tu decisión sobre una oferta y cuándo la tomaste."""
+    if estado not in ESTADOS:
+        raise ValueError(f"Estado desconocido: {estado}")
+    fecha = "" if estado == "Sin revisar" else ahora()
+    conn.execute("UPDATE ofertas SET estado = ?, fecha_estado = ? WHERE id = ?",
+                 (estado, fecha, id_oferta))
+    conn.commit()
+
+
+def guardar_notas(conn: sqlite3.Connection, id_oferta: int, notas: str) -> None:
+    conn.execute("UPDATE ofertas SET notas = ? WHERE id = ?", (notas, id_oferta))
+    conn.commit()
 
 
 def ultima_ejecucion(conn: sqlite3.Connection) -> dict | None:

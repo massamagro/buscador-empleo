@@ -76,3 +76,23 @@ def test_la_app_se_detiene_si_no_puede_recuperar_el_historial(tmp_path, monkeypa
     app.sidebar.button[0].click().run()
     assert not app.error
     assert github.contenido != antes
+
+
+def test_los_estados_se_suben_a_github_con_el_boton(tmp_path, monkeypatch, github):
+    preparar(tmp_path, monkeypatch)
+    for nombre, valor in CLAVES.items():
+        monkeypatch.setenv(nombre, valor)
+    app = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=30).run()
+    app.sidebar.button[0].click().run()
+    app.session_state["oferta_id"] = 1
+    app.run()
+    antes = github.contenido
+    app.button(key="marcar-Aplicada").click().run()
+    assert github.contenido == antes  # no se sube con cada clic
+    assert "sin guardar" in app.sidebar.warning[0].value
+
+    app.sidebar.button[1].click().run()
+    assert not app.error
+    (tmp_path / "copia.db").write_bytes(github.contenido)
+    estados = {o["id"]: o["estado"] for o in db.listar_ofertas(db.conectar(tmp_path / "copia.db"))}
+    assert estados == {1: "Aplicada", 2: "Sin revisar"}
