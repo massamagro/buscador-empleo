@@ -5,6 +5,7 @@ import hashlib
 from types import SimpleNamespace
 
 import pytest
+from ayudas import pulsar_buscar
 from streamlit.testing.v1 import AppTest
 from test_app import RAIZ, preparar
 
@@ -67,13 +68,13 @@ def test_la_app_se_detiene_si_no_puede_recuperar_el_historial(tmp_path, monkeypa
     github.caido = True
     app = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=30).run()
     assert "HTTP 401" in app.error[0].value
-    assert not app.sidebar.button
+    assert [b.key for b in app.button] == ["reintentar"]
     assert not (tmp_path / "datos" / "empleo.db").exists()
 
     github.caido = False
-    app.run()
+    app.button(key="reintentar").click().run()
     antes = github.contenido
-    app.sidebar.button[0].click().run()
+    pulsar_buscar(app)
     assert not app.error
     assert github.contenido != antes
 
@@ -83,16 +84,20 @@ def test_los_estados_se_suben_a_github_con_el_boton(tmp_path, monkeypatch, githu
     for nombre, valor in CLAVES.items():
         monkeypatch.setenv(nombre, valor)
     app = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=30).run()
-    app.sidebar.button[0].click().run()
+    pulsar_buscar(app)
     app.session_state["oferta_id"] = 1
     app.run()
     antes = github.contenido
     app.button(key="marcar-Aplicada").click().run()
     assert github.contenido == antes  # no se sube con cada clic
-    assert "sin guardar" in app.sidebar.warning[0].value
+    assert "sin guardar" in app.warning[0].value
 
-    app.sidebar.button[1].click().run()
-    assert not app.error
+    github.caido = True
+    app.button(key="guardar-ahora").click().run()
+    assert "HTTP 401" in app.warning[0].value
+    github.caido = False
+    app.button(key="guardar-ahora").click().run()
+    assert not app.warning
     (tmp_path / "copia.db").write_bytes(github.contenido)
     estados = {o["id"]: o["estado"] for o in db.listar_ofertas(db.conectar(tmp_path / "copia.db"))}
     assert estados == {1: "Aplicada", 2: "Sin revisar"}

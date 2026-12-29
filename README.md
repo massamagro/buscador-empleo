@@ -43,11 +43,20 @@ La app gasta como máximo 8 búsquedas al día (`limite_diario`), para que las 2
 uv run streamlit run app.py
 ```
 
-Se abre el navegador. Pulsa **Buscar ofertas** en la barra lateral. Para cerrar, vuelve a Terminal y pulsa `Ctrl + C`.
+Se abre el navegador. Pulsa **Buscar ofertas**, arriba a la derecha. Puedes seguir leyendo mientras busca. En **Última búsqueda** están el resultado y las búsquedas gastadas hoy. Para cerrar, vuelve a Terminal y pulsa `Ctrl + C`.
 
-Marca la casilla de una fila para leer la oferta completa junto a la tabla, con todos sus enlaces. **Anterior** y **Siguiente** pasan a otra oferta de la lista filtrada.
+Pulsa una oferta de la lista para leerla completa al lado. **Aplicar en…** abre su mejor enlace en otra pestaña y, al volver, te pregunta si has enviado la solicitud.
 
-Marca cada oferta como **Me interesa**, **Aplicada** o **Descartar** y añade notas; se guardan solas y la app pasa a la siguiente. La lista muestra las pendientes (sin revisar y las que te interesan). Para ver las demás o recuperar una descartada, cambia el filtro **Estado**. Las aplicadas siguen visibles aunque el enlace caduque.
+Marca cada oferta como **Me interesa**, **Aplicada** o **Descartar** y añade notas; se guardan solas. Al marcarla, la app pasa a la siguiente, y con **Deshacer** vuelve atrás. Las pestañas de arriba separan las ofertas por estado: **Pendientes** son las que están sin revisar y las que te interesan. Las aplicadas siguen visibles aunque el enlace caduque.
+
+Atajos de teclado:
+
+| Tecla | Acción |
+|---|---|
+| ← → | Oferta anterior o siguiente (dentro de la lista, también ↑ ↓) |
+| O | Abrir el enlace para aplicar |
+| I, A, D | Me interesa, Aplicada, Descartar |
+| Z | Deshacer |
 
 Cuando una versión nueva necesita cambiar la estructura de la base de datos, la app guarda antes una copia en `datos/copias/`.
 
@@ -55,7 +64,7 @@ Cada oferta abre el enlace más directo que haya: la web de la empresa, una plat
 
 Si la misma oferta (puesto, empresa y ubicación) aparece varias veces en 60 días, sale en una sola fila con todos sus enlaces. En la base de datos se conservan todas, y el estado y las notas se guardan en cada una.
 
-Al terminar cada búsqueda, la app comprueba los enlaces (cada oferta, cada 3 días) y oculta las que ya no existen (el portal responde 404 o 410), salvo que otro de sus enlaces siga funcionando. No se borran: marca **Mostrar ocultas** para verlas. Algunos portales (Jooble, BeBee, Indeed…) no permiten comprobarlo y sus ofertas se siguen mostrando. Para ignorar un portal entero, añádelo a `portales_excluidos` en `config.yaml`.
+Al terminar cada búsqueda, la app comprueba los enlaces (cada oferta, cada 3 días) y oculta las que ya no existen (el portal responde 404 o 410), salvo que otro de sus enlaces siga funcionando. No se borran: marca **Mostrar ocultas** en **Filtros** para verlas. Algunos portales (Jooble, BeBee, Indeed…) no permiten comprobarlo y sus ofertas se siguen mostrando. Para ignorar un portal entero, añádelo a `portales_excluidos` en `config.yaml`.
 
 Las ofertas se guardan en `datos/empleo.db`. No borres esa carpeta si quieres conservar el historial.
 
@@ -73,7 +82,7 @@ El disco de Streamlit Cloud no es permanente, así que la app guarda una copia d
    DATOS_TOKEN = "el token del paso 2"
    ```
 
-   Los estados y las notas se suben con cada búsqueda o al pulsar **Guardar estados y notas en GitHub**. Hazlo antes de cerrar la app.
+   Los estados y las notas se suben con cada búsqueda o al pulsar **Guardar ahora** en el aviso que sale cuando hay cambios sin guardar. Hazlo antes de cerrar la app.
 
 4. En cuanto se publique, abre **Share** y limita la app a tu email. Si no, cualquiera con el enlace puede gastar tus búsquedas.
 
@@ -81,9 +90,9 @@ Usa la app desde un solo sitio: tu copia local y la de Streamlit Cloud no se sin
 
 ## Comprobación de la Fase 1
 
-- [ ] La app arranca y muestra la barra lateral sin avisos de clave.
+- [ ] La app arranca y no muestra avisos de clave.
 - [ ] La primera búsqueda trae ofertas y todas aparecen como **Nueva**.
-- [ ] El enlace **Abrir** de cada oferta abre la oferta en su portal.
+- [ ] El botón **Aplicar en…** de cada oferta abre la oferta en su portal.
 - [ ] Una segunda búsqueda seguida no duplica ninguna oferta; solo las que no estaban salen como **Nueva**.
 
 ## Para desarrollo
@@ -98,7 +107,11 @@ Estructura:
 ```text
 app.py                     interfaz Streamlit
 config.yaml                perfiles y fuentes
+.streamlit/config.toml     colores, letra y tamaños
+interfaz/                  estilos, lista de ofertas y pestañas
+static/                    tipografía Nunito Sans (licencia OFL)
 empleo/ejecutar.py         orquestador de una búsqueda
+empleo/segundo_plano.py    hace la búsqueda sin parar la pantalla
 empleo/db.py               SQLite y regla de no sobrescritura
 empleo/enlaces.py          detecta las ofertas que ya no existen y adónde llevan los enlaces
 empleo/duplicados.py       junta las ofertas repetidas en pantalla

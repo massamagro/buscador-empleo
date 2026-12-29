@@ -213,11 +213,20 @@ def completar_consulta(conn: sqlite3.Connection, consulta_id: int) -> None:
     conn.commit()
 
 
-def cambiar_estado(conn: sqlite3.Connection, id_oferta: int, estado: str) -> None:
-    """Guarda tu decisión sobre una oferta y cuándo la tomaste."""
+def leer_estados(conn: sqlite3.Connection, ids: list[int]) -> list[tuple[int, str, str]]:
+    """(id, estado, fecha del estado) de estas ofertas, para poder deshacer un cambio."""
+    huecos = ", ".join("?" * len(ids))
+    return [tuple(f) for f in conn.execute(
+        f"SELECT id, estado, fecha_estado FROM ofertas WHERE id IN ({huecos}) ORDER BY id", ids)]
+
+
+def cambiar_estado(conn: sqlite3.Connection, id_oferta: int, estado: str,
+                   fecha: str | None = None) -> None:
+    """Guarda tu decisión sobre una oferta y cuándo la tomaste (ahora, si no se indica)."""
     if estado not in ESTADOS:
         raise ValueError(f"Estado desconocido: {estado}")
-    fecha = "" if estado == "Sin revisar" else ahora()
+    if fecha is None:
+        fecha = "" if estado == "Sin revisar" else ahora()
     conn.execute("UPDATE ofertas SET estado = ?, fecha_estado = ? WHERE id = ?",
                  (estado, fecha, id_oferta))
     conn.commit()

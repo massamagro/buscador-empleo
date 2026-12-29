@@ -1,0 +1,19 @@
+/* Lista de ofertas. Vive aislada del resto de la página; hereda sus variables --app-*. */
+ul { list-style: none; margin: 0; padding: 0; }
+button {
+  display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; width: 100%; scroll-margin: 8px;
+  margin-bottom: 2px; padding: 12px; border: 0; border-radius: 8px; background: none;
+  color: var(--app-gris); font: 400 15px/1.5 var(--st-font); text-align: left; cursor: pointer;
+}
+button:hover { background: var(--app-suave); }
+button[aria-current="true"] { background: var(--app-tinte); color: var(--app-gris-tinte); }
+button:focus-visible { outline: 3px solid var(--app-foco); outline-offset: -3px; }
+.titulo {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  color: var(--app-tinta); font-size: 16px; font-weight: 700; line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.datos { overflow-wrap: anywhere; }
+.datos span { display: block; }
+.fecha, .marca { text-align: right; white-space: nowrap; }
+.marca { color: var(--app-acento-oscuro); font-weight: 650; }

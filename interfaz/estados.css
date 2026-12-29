@@ -1,0 +1,12 @@
+/* Pestañas de estado de la barra superior. */
+nav { display: flex; }
+button {
+  min-height: var(--app-barra); padding: 0 13px; border: 0; border-block: 3px solid transparent;
+  background: none; color: var(--app-gris); font: 600 16px/1.5 var(--st-font);
+  white-space: nowrap; cursor: pointer;
+}
+button span { margin-left: 5px; font-weight: 400; }
+button:hover { background: var(--app-suave); color: var(--app-tinta); }
+button[aria-current="page"] { border-bottom-color: var(--app-acento); color: var(--app-acento-oscuro); }
+button:focus-visible { outline: 3px solid var(--app-foco); outline-offset: -3px; }
+@media (max-width: 860px) { nav { flex-wrap: wrap; } button { min-height: 46px; padding: 0 9px; } }

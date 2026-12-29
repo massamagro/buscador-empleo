@@ -1,0 +1,119 @@
+/* Lo que el tema de .streamlit/config.toml no permite. Cada .st-key-X es un contenedor
+   de app.py con key="X". */
+:root {
+  --app-tinta: #1f2a25;        /* texto */
+  --app-gris: #5b665f;         /* texto secundario */
+  --app-gris-tinte: #46544c;   /* texto secundario sobre tinte */
+  --app-linea: #e1e4dc;        /* separadores */
+  --app-suave: #f0f2eb;        /* al pasar el ratón */
+  --app-tinte: #e3efe6;        /* elegido */
+  --app-acento: #1f6b4a;
+  --app-acento-oscuro: #15533a;
+  --app-foco: #d58a1c;
+  --app-barra: 64px;           /* alto de la barra superior */
+  --app-margen: 40px;          /* margen lateral de la oferta */
+}
+
+/* Página a pantalla completa: solo se desplazan la lista y la descripción. */
+[data-testid="stMainBlockContainer"]:has(.st-key-barra) { padding: 0; height: 100dvh; }
+[data-testid="stMainBlockContainer"]:has(.st-key-barra) > [data-testid="stVerticalBlock"] { gap: 0; height: 100%; flex-wrap: nowrap; }
+[data-testid="stMainBlockContainer"]:has(.st-key-barra) > [data-testid="stVerticalBlock"] > * { flex-shrink: 0; }
+[data-testid="stLayoutWrapper"]:has(> [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] .st-key-lector) { flex: 1 1 0 !important; min-height: 0; }
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-lector) { height: 100%; }
+[data-testid="stStatusWidget"], [data-testid="InputInstructions"] { display: none; } /* en inglés; la app ya avisa */
+/* En Streamlit Cloud, el dueño ve ahí sus propios botones: se les deja sitio. */
+[data-testid="stApp"]:has([data-testid="stToolbarActions"] button) [data-testid="stMainBlockContainer"]:has(.st-key-barra) { padding-top: 60px; }
+[data-testid="stHeader"] { background: none; pointer-events: none; }
+[data-testid="stHeader"] button { pointer-events: auto; }
+:is(button, a, input, textarea):focus-visible { outline: 3px solid var(--app-foco) !important; outline-offset: 2px; }
+[data-testid="stCaptionContainer"] { color: var(--app-gris); opacity: 1; }
+[data-testid="stCaptionContainer"] p { font-size: 15px; }
+
+/* Botones y campos con el mismo tamaño de letra que el resto */
+:is([data-testid^="stBaseButton"], [data-testid^="stBaseLinkButton"], [data-testid="stPopoverButton"]) p { font-size: 16px; font-weight: 600; }
+:is([data-testid^="stBaseButton-secondary"], [data-testid^="stBaseLinkButton-tertiary"], [data-testid="stPopoverButton"]) kbd { color: var(--app-gris); opacity: 1; }
+[data-testid^="stBaseLinkButton-primary"] kbd { color: #fff; opacity: 1; }
+[data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea { font-size: 16px; }
+[data-testid="stWidgetLabel"] p { font-size: 16px; font-weight: 600; }
+[data-testid="stCheckbox"] [data-testid="stWidgetLabel"] p { font-weight: 400; }
+
+/* Barra superior */
+.st-key-barra { min-height: var(--app-barra); padding: 0 24px; border-bottom: 1px solid var(--app-linea); }
+.st-key-barra h1 { font-size: 18px; padding: 0; white-space: nowrap; }
+
+[data-testid="stLayoutWrapper"]:has(> .st-key-busqueda) { flex: 1 1 0; min-width: 0; }
+.st-key-busqueda { flex-wrap: nowrap; gap: 12px; }
+.st-key-busqueda [data-testid="stCaptionContainer"] { text-align: right; }
+.st-key-busqueda [data-testid="stCaptionContainer"] p { font-size: 14px; line-height: 1.3; }
+.st-key-detalles button p { font-size: 15px; font-weight: 400; color: var(--app-gris); }
+.st-key-busqueda button { white-space: nowrap; }
+
+.st-key-buscar button:disabled { color: var(--app-gris); }
+
+/* Franjas de aviso bajo la barra */
+[class*="st-key-franja-"] { padding: 6px 24px; background: #fdf3dc; border-bottom: 1px solid #ecd9a8; flex-wrap: nowrap; }
+[class*="st-key-franja-"] [data-testid="stAlertContainer"] { background: none; padding: 6px 0; color: #5c4306; }
+
+/* Primer uso */
+.st-key-inicio { padding: 64px 24px; max-width: 640px; }
+
+/* Lista a la izquierda, oferta a la derecha */
+[data-testid="stColumn"]:has(.st-key-ofertas) { flex: 0 0 clamp(340px, 29vw, 480px); background: #f8f8f4; border-right: 1px solid var(--app-linea); }
+[data-testid="stColumn"]:has(.st-key-lector) { flex: 1 1 0; min-width: 0; }
+[data-testid="stColumn"]:is(:has(.st-key-ofertas), :has(.st-key-lector)) { height: 100%; }
+[data-testid="stColumn"]:has(.st-key-lector) > [data-testid="stVerticalBlock"] { height: 100%; }
+[data-testid="stColumn"]:has(.st-key-ofertas) > [data-testid="stVerticalBlock"] { gap: 0; height: 100%; flex-wrap: nowrap; }
+.st-key-filtros { padding: 14px 16px; border-bottom: 1px solid var(--app-linea); flex-wrap: nowrap; }
+.st-key-filtrado { padding: 6px 16px; border-bottom: 1px solid var(--app-linea); }
+[data-testid="stLayoutWrapper"]:has(> .st-key-ofertas) { flex: 1 1 0; min-height: 0; height: auto; }
+.st-key-ofertas { height: 100%; padding: 8px; overflow: auto; }
+
+/* Oferta: la cabecera se queda fija y la descripción se desplaza */
+[data-testid="stLayoutWrapper"]:has(> .st-key-lector) { flex: none; height: 100%; }
+.st-key-lector { height: 100%; flex-wrap: nowrap; }
+.st-key-cabecera { padding: 14px var(--app-margen) 16px; border-bottom: 1px solid var(--app-linea); }
+.st-key-paso { margin-right: -12px; }
+.st-key-resumen [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
+.st-key-resumen h3 { font-size: 27px; line-height: 1.22; padding: 0 0 4px; max-width: 36ch; text-wrap: balance; overflow-wrap: anywhere; }
+.st-key-resumen [data-testid="stText"] { font-size: 17px; font-weight: 600; }
+.st-key-resumen [data-testid="stCaptionContainer"] p { font-size: 16px; }
+.st-key-acciones { gap: 10px; }
+.st-key-acciones [data-testid="stLinkButton"] { margin-right: 12px; }
+[class*="st-key-marcar-"] button:disabled { background: var(--app-tinte); border-color: var(--app-acento); color: var(--app-acento-oscuro); opacity: 1; }
+.st-key-pregunta { background: var(--app-tinte); border-radius: 8px; padding: 10px 14px; }
+.st-key-cuerpo > * { flex-shrink: 0; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-cuerpo) { flex: 1 1 0; min-height: 0; height: auto; }
+.st-key-cuerpo { height: 100%; overflow: auto; padding: 26px var(--app-margen) 80px; }
+.st-key-columnas { gap: 36px 64px; align-items: flex-start; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-descripcion) { flex: 0 1 680px; min-width: min(100%, 420px); }
+[data-testid="stLayoutWrapper"]:has(> .st-key-lado) { flex: 1 1 260px; max-width: 380px; }
+.st-key-descripcion [data-testid="stText"] { font-size: 17px; line-height: 1.62; overflow-wrap: anywhere; }
+.st-key-vacio { padding: 56px var(--app-margen); }
+
+.st-key-otros a { min-height: 32px; padding: 2px 0; }
+.st-key-otros a p { color: var(--app-acento-oscuro); font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Aviso con «Deshacer» */
+[data-testid="stLayoutWrapper"]:has(> .st-key-aviso) { position: fixed; z-index: 100; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: 94vw; }
+.st-key-aviso { background: var(--app-tinta); color: #fff; border-radius: 8px; padding: 8px 18px; box-shadow: 0 6px 24px #0003; }
+.st-key-aviso button, .st-key-aviso kbd { color: #fff !important; opacity: 1; }
+
+/* Ventanas pequeñas: la lista encima de la oferta */
+@media (max-width: 860px) {
+  :root { --app-margen: 20px; }
+  .st-key-barra { padding: 12px 20px 0; row-gap: 6px; }
+  .st-key-barra > :nth-child(2) { order: 3; flex-basis: 100%; }
+  [data-testid="stMainBlockContainer"]:has(.st-key-barra),
+  [data-testid="stMainBlockContainer"]:has(.st-key-barra) > [data-testid="stVerticalBlock"],
+  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-lector),
+  [data-testid="stColumn"]:is(:has(.st-key-ofertas), :has(.st-key-lector)),
+  [data-testid="stColumn"]:has(.st-key-lector) > [data-testid="stVerticalBlock"] { height: auto; }
+  [data-testid="stLayoutWrapper"]:has(> [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] .st-key-lector) { flex: none !important; }
+  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-ofertas) { flex-wrap: wrap; }
+  [data-testid="stColumn"]:is(:has(.st-key-ofertas), :has(.st-key-lector)) { flex: 1 1 100%; }
+  [data-testid="stColumn"]:has(.st-key-ofertas) > [data-testid="stVerticalBlock"] { height: 45dvh; }
+  [data-testid="stLayoutWrapper"]:has(> :is(.st-key-lector, .st-key-cuerpo)) { flex: none; height: auto; }
+  .st-key-lector, .st-key-cuerpo { height: auto; }
+  .st-key-lector { border-top: 1px solid var(--app-linea); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

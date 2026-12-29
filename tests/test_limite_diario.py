@@ -4,6 +4,7 @@ import sqlite3
 
 import pytest
 import requests
+from ayudas import pulsar_buscar
 from streamlit.testing.v1 import AppTest
 from test_app import RAIZ
 
@@ -182,12 +183,13 @@ fuentes:
     monkeypatch.setattr("empleo.enlaces.comprobar", lambda url: Comprobacion(200, url))
 
     app = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=30).run()
-    assert not app.sidebar.button[0].disabled
-    app.sidebar.button[0].click().run()
+    otra_pestana = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=30).run()
+    assert not app.button(key="buscar").disabled
+    pulsar_buscar(app)
     assert not app.exception
-    assert "2 de 2 búsquedas de SerpApi usadas hoy" in [c.value for c in app.sidebar.caption]
-    assert "mañana" in app.sidebar.info[0].value
-    app.sidebar.button[0].click().run()  # el botón seguía activo en pantalla
+    assert "Búsquedas de Google usadas hoy: 2 de 2" in [t.value for t in app.text]
+    assert "mañana" in app.info[0].value
+    pulsar_buscar(otra_pestana)  # ahí el botón seguía activo
     assert len(api.consultas) == 2
-    assert app.sidebar.button[0].disabled
-    assert app.metric[0].value == "2"  # y no ha borrado las marcas de «Nueva»
+    assert app.button(key="buscar").disabled
+    assert app.checkbox[0].label == "Solo nuevas (2)"  # y no ha borrado las marcas de «Nueva»
