@@ -4,7 +4,9 @@ Arranque:  uv run streamlit run app.py
 """
 
 import logging
+import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pandas as pd
 import streamlit as st
@@ -56,6 +58,58 @@ conn = db.conectar(config.ruta_bd)
 
 def fecha_corta(iso: str | None) -> str:
     return iso.replace("T", " ")[:16] if iso else ""
+
+
+def literal(texto: str) -> str:
+    """Texto ajeno dentro de Markdown: se escapan los símbolos para que se vean tal cual."""
+    return re.sub(r"([\\`*_{}\[\]()#+\-.!$~|<>:])", r"\\\1", " ".join(texto.split()))
+
+
+def dominio(url: str) -> str | None:
+    """Dominio de un enlace web, o None si no es http(s) o está mal escrito."""
+    try:
+        partes = urlsplit(url)
+    except ValueError:
+        return None
+    if partes.scheme not in ("http", "https") or not partes.netloc:
+        return None
+    return partes.netloc.removeprefix("www.")
+
+
+def elegir(id_oferta: int | None) -> None:
+    """Abre una oferta en el panel. La tabla se vuelve a crear con esa fila marcada."""
+    st.session_state["oferta_id"] = id_oferta
+    st.session_state["version_tabla"] = st.session_state.get("version_tabla", 0) + 1
+
+
+def mostrar_oferta(oferta: dict, ids: list[int]) -> None:
+    """Panel de lectura: la oferta completa, sus enlaces y los botones para pasar a otra."""
+    posicion = ids.index(oferta["id"])
+    anterior, siguiente, cuenta = st.columns([2, 2, 1], vertical_alignment="center")
+    anterior.button("Anterior", key="anterior", width="stretch", disabled=posicion == 0,
+                    on_click=elegir, args=(ids[max(posicion - 1, 0)],))
+    siguiente.button("Siguiente", key="siguiente", width="stretch",
+                     disabled=posicion == len(ids) - 1,
+                     on_click=elegir, args=(ids[min(posicion + 1, len(ids) - 1)],))
+    cuenta.caption(f"{posicion + 1} de {len(ids)}")
+
+    st.subheader(literal(oferta["titulo"]), anchor=False)
+    datos = [oferta["empresa"], oferta["ubicacion"], oferta["modalidad"], oferta["salario"]]
+    st.text(" · ".join(d for d in datos if d))
+    if oferta["fecha_publicacion"]:
+        st.caption(f"Publicada: {literal(oferta['fecha_publicacion'])}")
+
+    # Los enlaces van antes de la descripción para no tener que bajar hasta el final.
+    enlaces = dict.fromkeys([oferta["url"], *oferta["enlaces_alternativos"].split("\n")])
+    validos = [(url, dominio(url)) for url in enlaces if dominio(url)]
+    with st.container(horizontal=True):
+        for i, (url, nombre) in enumerate(validos):
+            st.link_button(f"Abrir en {nombre}", url, type="primary" if i == 0 else "secondary")
+    if not validos:
+        st.caption("Esta oferta no tiene ningún enlace válido.")
+
+    with st.container(height=450):
+        st.text(oferta["descripcion"] or "Esta oferta no trae descripción.")
 
 
 # ---------- Barra lateral: lanzar la búsqueda ----------
@@ -148,26 +202,53 @@ vista = vista.assign(
     alternativa=vista["enlaces_alternativos"].map(primera_alternativa),
     modalidad=vista["modalidad"].replace("", "No indicada"),
 )
-st.dataframe(
-    vista[["nueva", "titulo", "empresa", "ubicacion", "modalidad", "salario", "portal",
-           "fecha_publicacion", "encontrada", "url", "alternativa"]],
-    hide_index=True,
-    width="stretch",
-    column_config={
-        "nueva": st.column_config.CheckboxColumn("Nueva", width="small"),
-        "titulo": st.column_config.TextColumn("Puesto", width="large"),
-        "empresa": "Empresa",
-        "ubicacion": "Ubicación",
-        "modalidad": "Modalidad",
-        "portal": "Portal",
-        "salario": "Salario",
-        "fecha_publicacion": st.column_config.TextColumn(
-            "Publicada", help="Fecha aproximada: Google indica «hace N días»."),
-        "encontrada": "Encontrada",
-        "url": st.column_config.LinkColumn("Oferta", display_text="Abrir"),
-        "alternativa": st.column_config.LinkColumn(
-            "Otro enlace", display_text="Abrir",
-            help="Otro portal con la misma oferta, por si el principal ya no está disponible."),
-    },
-)
-st.caption(f"{len(vista)} de {len(ofertas)} ofertas")
+ids = [int(i) for i in vista["id"]]
+if st.session_state.get("ids_vista") != ids:  # otros filtros u ofertas: cambian las filas
+    st.session_state["ids_vista"] = ids
+    actual = st.session_state.get("oferta_id")
+    elegir(actual if actual in ids else None)
+elegida = st.session_state["oferta_id"]
+clave_tabla = f"tabla-{st.session_state['version_tabla']}"
+
+
+def al_marcar_fila() -> None:
+    """Guarda el id de la oferta, no el número de fila, que cambia con los filtros."""
+    filas = st.session_state[clave_tabla]["selection"]["rows"]
+    st.session_state["oferta_id"] = ids[filas[0]] if filas else None
+
+
+zona_tabla, zona_oferta = st.columns([3, 2])
+with zona_tabla:
+    st.dataframe(
+        vista[["nueva", "titulo", "empresa", "ubicacion", "modalidad", "salario", "portal",
+               "fecha_publicacion", "encontrada", "url", "alternativa"]],
+        hide_index=True,
+        width="stretch",
+        height=600,
+        key=clave_tabla,
+        on_select=al_marcar_fila,
+        selection_mode="single-row",
+        selection_default={"selection": {"rows": [ids.index(elegida)] if elegida else []}},
+        column_config={
+            "nueva": st.column_config.CheckboxColumn("Nueva", width="small"),
+            "titulo": st.column_config.TextColumn("Puesto", width="medium"),
+            "empresa": "Empresa",
+            "ubicacion": "Ubicación",
+            "modalidad": "Modalidad",
+            "portal": "Portal",
+            "salario": "Salario",
+            "fecha_publicacion": st.column_config.TextColumn(
+                "Publicada", help="Fecha aproximada: Google indica «hace N días»."),
+            "encontrada": "Encontrada",
+            "url": st.column_config.LinkColumn("Oferta", display_text="Abrir"),
+            "alternativa": st.column_config.LinkColumn(
+                "Otro enlace", display_text="Abrir",
+                help="Otro portal con la misma oferta, por si el principal ya no está disponible."),
+        },
+    )
+    st.caption(f"{len(vista)} de {len(ofertas)} ofertas")
+with zona_oferta:
+    if elegida:
+        mostrar_oferta(ofertas[ofertas["id"] == elegida].iloc[0].to_dict(), ids)
+    elif ids:
+        st.info("Marca la casilla de una fila para leer aquí la oferta.")

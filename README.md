@@ -43,6 +43,8 @@ uv run streamlit run app.py
 
 Se abre el navegador. Pulsa **Buscar ofertas** en la barra lateral. Para cerrar, vuelve a Terminal y pulsa `Ctrl + C`.
 
+Marca la casilla de una fila para leer la oferta completa junto a la tabla, con todos sus enlaces. **Anterior** y **Siguiente** pasan a otra oferta de la lista filtrada.
+
 Al terminar cada búsqueda, la app comprueba los enlaces guardados y oculta las ofertas que ya no existen (el portal responde 404 o 410). No se borran: marca **Mostrar ocultas** para verlas. Algunos portales (Jooble, BeBee, Indeed…) no permiten comprobarlo y sus ofertas se siguen mostrando. Para ignorar un portal entero, añádelo a `portales_excluidos` en `config.yaml`.
 
 Las ofertas se guardan en `datos/empleo.db`. No borres esa carpeta si quieres conservar el historial.

@@ -6,6 +6,9 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
+from empleo import db
+from empleo.modelo import Oferta
+
 RAIZ = Path(__file__).resolve().parent.parent
 
 CONFIG = """
@@ -58,3 +61,73 @@ def test_las_caducadas_se_ocultan_y_se_pueden_mostrar(tmp_path, monkeypatch):
     assert app.metric[0].value == "1"
     app.checkbox[1].check().run()
     assert len(app.dataframe[0].value) == 2
+
+
+def abrir_con_ofertas(tmp_path, monkeypatch, *ofertas):
+    """Arranca la app con estas ofertas guardadas. La tabla muestra primero la última."""
+    preparar(tmp_path, monkeypatch)
+    conn = db.conectar(tmp_path / "datos" / "empleo.db")
+    for i, datos in enumerate(ofertas, 1):
+        base = {"fuente": "demo", "id_externo": str(i), "url": f"https://www.portal{i}.es/{i}",
+                "titulo": f"Puesto {i}"}
+        db.guardar_oferta(conn, Oferta(**(base | datos)), 1, "p", "2026-01-01T10:00:00")
+    conn.commit()
+    conn.close()
+    app = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=30).run()
+    assert not app.exception
+    return app
+
+
+def elegir(app, id_oferta):
+    app.session_state["oferta_id"] = id_oferta
+    return app.run()
+
+
+def enlaces(app):
+    return [(b.proto.label, b.proto.url) for b in app.get("link_button")]
+
+
+def test_panel_muestra_la_oferta_y_todos_sus_enlaces(tmp_path, monkeypatch):
+    descripcion = "# Sueldo: $30k o $40k\n* Teletrabajo"
+    app = abrir_con_ofertas(tmp_path, monkeypatch, {}, {
+        "descripcion": descripcion, "empresa": "ACME",
+        "enlaces_alternativos": ["https://b.es/2", "https://c.es/2", "https://b.es/2"]})
+    assert not app.subheader  # sin elegir ninguna, no hay panel
+    elegir(app, 2)
+    assert app.subheader[0].value == "Puesto 2"
+    assert [t.value for t in app.text] == ["ACME", descripcion]  # texto tal cual, sin formato
+    assert enlaces(app) == [("Abrir en portal2.es", "https://www.portal2.es/2"),
+                            ("Abrir en b.es", "https://b.es/2"),
+                            ("Abrir en c.es", "https://c.es/2")]
+
+
+def test_anterior_y_siguiente_se_paran_en_los_extremos(tmp_path, monkeypatch):
+    app = elegir(abrir_con_ofertas(tmp_path, monkeypatch, {}, {}, {}), 3)
+    assert app.button(key="anterior").disabled
+    vistos = [app.subheader[0].value]
+    while not app.button(key="siguiente").disabled:
+        app.button(key="siguiente").click().run()
+        vistos.append(app.subheader[0].value)
+    assert vistos == ["Puesto 3", "Puesto 2", "Puesto 1"]
+    app.button(key="anterior").click().run()
+    assert app.subheader[0].value == "Puesto 2"
+
+
+def test_filtrar_conserva_la_oferta_o_cierra_el_panel(tmp_path, monkeypatch):
+    app = elegir(abrir_con_ofertas(tmp_path, monkeypatch, {}, {}, {}), 1)
+    app.text_input[0].set_value("puesto 1").run()  # cambia de fila, pero es la misma oferta
+    assert app.subheader[0].value == "Puesto 1"
+    app.text_input[0].set_value("puesto 2").run()
+    assert not app.subheader
+    app.text_input[0].set_value("nada").run()
+    assert not app.exception and not app.subheader
+
+
+def test_panel_sin_descripcion_ni_enlaces_seguros(tmp_path, monkeypatch):
+    app = elegir(abrir_con_ofertas(tmp_path, monkeypatch, {
+        "titulo": "*Growth* [x](y)", "url": "javascript:alert(1)",
+        "enlaces_alternativos": ["https://[mal", "ftp://a.es/1"]}), 1)
+    assert not app.exception
+    assert app.subheader[0].value == r"\*Growth\* \[x\]\(y\)"
+    assert enlaces(app) == []
+    assert "no trae descripción" in app.text[-1].value
