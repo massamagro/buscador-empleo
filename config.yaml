@@ -39,6 +39,13 @@ perfiles:
       - revenue
       - brand
       - marca
+      - content
+      - contenido
+      - contenidos
+      - SEO
+      - CRM
+      - communication
+      - communications
     excluir: &excluir
       - prácticas
       - becario
@@ -82,6 +89,8 @@ perfiles:
     excluir: *excluir
     # Se descartan las ofertas remotas restringidas a otros países. Es una
     # aproximación: la puntuación con IA (Fase 5) lo valorará mejor.
+    # Lo escrito en mayúsculas (US, UK, LATAM) debe estar en mayúsculas en la
+    # oferta: así «US only» no coincide con «contact us only if…».
     descartar_si_descripcion_contiene:
       - US only
       - U.S. only

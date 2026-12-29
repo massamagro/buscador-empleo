@@ -22,16 +22,30 @@ class ResultadoFuente:
 PALABRAS_REMOTO = ("remoto", "remote", "teletrabajo", "en remoto", "work from home")
 
 
+def _sin_tildes(texto: str) -> str:
+    separado = unicodedata.normalize("NFKD", texto or "")
+    return "".join(c for c in separado if not unicodedata.combining(c))
+
+
 def _normalizar(texto: str) -> str:
     """Minúsculas y sin tildes, para comparar sin sorpresas."""
-    sin_tildes = unicodedata.normalize("NFKD", texto or "")
-    return "".join(c for c in sin_tildes if not unicodedata.combining(c)).lower()
+    return _sin_tildes(texto).lower()
 
 
 def _contiene_palabra(texto: str, palabra: str) -> bool:
     """Palabra completa: «Valencia» no coincide con «Comunidad Valenciana»."""
     patron = r"\b" + re.escape(_normalizar(palabra)) + r"\b"
     return re.search(patron, _normalizar(texto)) is not None
+
+
+def _contiene_frase(texto: str, frase: str) -> bool:
+    """Palabras completas; las que van en mayúsculas en la frase deben estarlo en el texto.
+
+    «US only» no coincide con «plus only» ni con «contact us only if…». `texto` llega sin tildes.
+    """
+    palabras = [re.escape(p) if p.isupper() else f"(?i:{re.escape(p)})"
+                for p in _sin_tildes(frase).split()]
+    return re.search(r"(?<!\w)" + r"\s+".join(palabras) + r"(?!\w)", texto) is not None
 
 
 def _es_remota(oferta: Oferta) -> bool:
@@ -63,8 +77,9 @@ def motivo_descarte(oferta: Oferta, perfil: Perfil) -> str | None:
         return "demasiado antigua"
     if perfil.solo_remoto and not _es_remota(oferta):
         return "no es remota"
-    descripcion = _normalizar(oferta.descripcion)
-    if any(_normalizar(f) in descripcion for f in perfil.descartar_si_descripcion_contiene if f):
+    descripcion = _sin_tildes(oferta.descripcion)
+    if any(_contiene_frase(descripcion, f)
+           for f in perfil.descartar_si_descripcion_contiene if f.strip()):
         return "restricción en la descripción"
     return None
 

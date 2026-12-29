@@ -1,3 +1,5 @@
+import pytest
+
 from empleo.config import RAIZ, cargar_config
 from empleo.ejecutar import motivo_descarte
 from empleo.modelo import Oferta
@@ -91,3 +93,33 @@ def test_hibrida_no_cuenta_como_remota():
     _, remoto = perfiles()
     assert motivo_descarte(oferta(titulo="Marketing Manager (remote)", modalidad="Híbrido"),
                            remoto) == "no es remota"
+
+
+@pytest.mark.parametrize("titulo", [
+    "Content Manager", "Responsable de Contenidos", "Creador/a de contenido", "SEO Specialist",
+    "Técnico/a SEO", "CRM Manager", "Communications Manager", "Internal Communication Lead",
+])
+def test_acepta_contenidos_seo_crm_y_comunicacion(titulo):
+    valencia, remoto = perfiles()
+    assert motivo_descarte(oferta(titulo=titulo, ubicacion="Valencia"), valencia) is None
+    assert motivo_descarte(oferta(titulo=titulo, modalidad="Remoto"), remoto) is None
+
+
+@pytest.mark.parametrize("descripcion", [
+    "US only", "This role is US ONLY.", "Remote (U.S. only)", "Open to USA only", "UK only, sorry",
+    "You Must be based in the US.", "must be\nlocated in the US", "LATAM only",
+    "Solo residentes en Mexico", "SOLO RESIDENTES EN MÉXICO",
+])
+def test_remoto_descarta_frases_de_pais(descripcion):
+    _, remoto = perfiles()
+    restringida = oferta(modalidad="Remoto", descripcion=descripcion)
+    assert motivo_descarte(restringida, remoto) == "restricción en la descripción"
+
+
+@pytest.mark.parametrize("descripcion", [
+    "A big plus only for you", "We focus only on growth", "Bonus only if targets are met",
+    "Contact us only if you speak Spanish", "Must be based in the USSR museum", "",
+])
+def test_remoto_no_confunde_us_con_otras_palabras(descripcion):
+    _, remoto = perfiles()
+    assert motivo_descarte(oferta(modalidad="Remoto", descripcion=descripcion), remoto) is None
