@@ -1,9 +1,10 @@
 """Comprueba si las ofertas guardadas siguen publicadas en su portal."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
 
 import requests
+
+from empleo import db
 
 
 def ya_no_existe(url: str) -> bool:
@@ -27,7 +28,7 @@ def marcar_caducadas(conn) -> int:
         "SELECT id, url FROM ofertas WHERE caducada = '' AND fuente != 'demo'").fetchall()
     with ThreadPoolExecutor(10) as grupo:
         resultados = list(grupo.map(ya_no_existe, [f["url"] for f in filas]))
-    ahora = datetime.now().isoformat(timespec="seconds")
+    ahora = db.ahora()
     caducadas = [(ahora, f["id"]) for f, no_existe in zip(filas, resultados, strict=True)
                  if no_existe]
     conn.executemany("UPDATE ofertas SET caducada = ? WHERE id = ?", caducadas)

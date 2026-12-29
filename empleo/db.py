@@ -7,7 +7,11 @@ cuándo se vio por última vez: nunca tocan su contenido ni tus campos
 
 import json
 import sqlite3
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ZONA = ZoneInfo("Europe/Madrid")
 
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS ejecuciones (
@@ -55,6 +59,11 @@ MIGRACIONES = {
                             "TEXT NOT NULL DEFAULT ''",
     "caducada": "ALTER TABLE ofertas ADD COLUMN caducada TEXT NOT NULL DEFAULT ''",
 }
+
+
+def ahora() -> str:
+    """Hora de España, esté donde esté el servidor (Streamlit Cloud usa UTC)."""
+    return datetime.now(ZONA).replace(tzinfo=None).isoformat(timespec="seconds")
 
 
 def conectar(ruta: str | Path) -> sqlite3.Connection:

@@ -1,3 +1,6 @@
+import time
+from datetime import UTC, datetime
+
 from empleo import db
 from empleo.modelo import Oferta
 
@@ -54,3 +57,14 @@ def test_base_de_datos_antigua_recibe_la_columna_nueva(tmp_path):
     conn = db.conectar(ruta)
     db.guardar_oferta(conn, oferta(enlaces_alternativos=["https://b", "https://c"]), 1, "p", "t")
     assert db.listar_ofertas(conn)[0]["enlaces_alternativos"] == "https://b\nhttps://c"
+
+
+def test_la_hora_es_la_de_espana_aunque_el_servidor_use_utc(monkeypatch):
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    try:
+        diferencia = datetime.fromisoformat(db.ahora()) - datetime.now(UTC).replace(tzinfo=None)
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+    assert round(diferencia.total_seconds() / 3600) in (1, 2)  # invierno o verano

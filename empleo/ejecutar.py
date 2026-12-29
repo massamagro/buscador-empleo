@@ -4,7 +4,6 @@ import logging
 import re
 import unicodedata
 from dataclasses import asdict, dataclass
-from datetime import datetime
 
 from empleo import db
 from empleo.modelo import Oferta, Perfil
@@ -18,10 +17,6 @@ class ResultadoFuente:
     descartadas: int = 0
     nuevas: int = 0
     error: str | None = None
-
-
-def _ahora() -> str:
-    return datetime.now().isoformat(timespec="seconds")
 
 
 PALABRAS_REMOTO = ("remoto", "remote", "teletrabajo", "en remoto", "work from home")
@@ -81,7 +76,7 @@ def ejecutar_busqueda(conn, perfiles: list[Perfil], fuentes: list,
     Cada fuente se ejecuta aislada: si una falla, se anota el error y las demás siguen.
     `progreso` es una función opcional que recibe textos para mostrar el avance.
     """
-    ejecucion_id = db.iniciar_ejecucion(conn, _ahora(), [p.nombre for p in perfiles])
+    ejecucion_id = db.iniciar_ejecucion(conn, db.ahora(), [p.nombre for p in perfiles])
     resumen: dict[str, ResultadoFuente] = {}
 
     for fuente in fuentes:
@@ -106,12 +101,12 @@ def ejecutar_busqueda(conn, perfiles: list[Perfil], fuentes: list,
                 if motivo_descarte(oferta, perfil):
                     resultado.descartadas += 1
                     continue
-                if db.guardar_oferta(conn, oferta, ejecucion_id, perfil.nombre, _ahora()):
+                if db.guardar_oferta(conn, oferta, ejecucion_id, perfil.nombre, db.ahora()):
                     resultado.nuevas += 1
             conn.commit()
         resultado.error = " · ".join(errores) or None
         resumen[fuente.nombre] = resultado
 
     resumen_dict = {nombre: asdict(r) for nombre, r in resumen.items()}
-    db.cerrar_ejecucion(conn, ejecucion_id, _ahora(), resumen_dict)
+    db.cerrar_ejecucion(conn, ejecucion_id, db.ahora(), resumen_dict)
     return ejecucion_id, resumen_dict
