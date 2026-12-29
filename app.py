@@ -9,7 +9,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from empleo import db
+from empleo import db, historial
 from empleo.config import RAIZ, cargar_claves, cargar_config
 from empleo.ejecutar import ejecutar_busqueda
 from empleo.enlaces import marcar_caducadas
@@ -35,7 +35,22 @@ configurar_log()
 st.set_page_config(page_title="Buscador de empleo", layout="wide")
 
 config = cargar_config()
-fuentes, avisos = construir_fuentes(config, cargar_claves())
+claves = cargar_claves()
+fuentes, avisos = construir_fuentes(config, claves)
+
+
+@st.cache_resource(show_spinner="Recuperando el historial…")
+def recuperar_historial(ruta_bd: Path, claves: dict) -> None:
+    """Con caché para que dos visitas a la vez no lo descarguen dos veces."""
+    historial.descargar(ruta_bd, claves)
+
+
+try:
+    recuperar_historial(config.ruta_bd, claves)
+except historial.HistorialError as error:
+    st.error(f"No se pudo recuperar el historial: {error}. Revisa DATOS_REPO y DATOS_TOKEN "
+             "y recarga la página.")
+    st.stop()
 conn = db.conectar(config.ruta_bd)
 
 
@@ -64,6 +79,11 @@ with st.sidebar:
             estado.update(label=f"Búsqueda terminada: {nuevas} ofertas nuevas, "
                                 f"{caducadas} caducadas",
                           state="error" if hay_errores else "complete", expanded=False)
+        try:
+            historial.subir(conn, config.ruta_bd, claves)
+        except historial.HistorialError as error:
+            st.error(f"Las ofertas nuevas no se han copiado a GitHub: {error}. Se perderán si "
+                     "la app se reinicia; vuelve a buscar para reintentarlo.")
         gastadas = sum(getattr(f, "busquedas_hechas", 0) for f in fuentes)
         if gastadas:
             st.session_state["busquedas_serpapi"] = gastadas

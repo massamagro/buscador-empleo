@@ -10,3 +10,4 @@ logs/
 datos/respuestas/
 .DS_Store
 .claude/
+datos/*.sha

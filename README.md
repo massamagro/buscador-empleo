@@ -47,6 +47,24 @@ Al terminar cada búsqueda, la app comprueba los enlaces guardados y oculta las 
 
 Las ofertas se guardan en `datos/empleo.db`. No borres esa carpeta si quieres conservar el historial.
 
+## Publicar en Streamlit Community Cloud
+
+El disco de Streamlit Cloud no es permanente, así que la app guarda una copia de `empleo.db` en un repositorio privado de GitHub: la descarga al arrancar y la actualiza tras cada búsqueda.
+
+1. Crea un repositorio **privado** (por ejemplo `buscador-empleo-datos`) y sube a su raíz tu `datos/empleo.db`.
+2. En GitHub, crea un [token de acceso detallado](https://github.com/settings/personal-access-tokens/new) solo para ese repositorio, con el permiso **Contents: Read and write**.
+3. En [share.streamlit.io](https://share.streamlit.io), pulsa **Create app** y elige este repositorio, la rama `main` y el fichero `app.py`. En **Advanced settings** elige Python 3.13 y pega en **Secrets**:
+
+   ```toml
+   SERPAPI_KEY = "tu clave de SerpApi"
+   DATOS_REPO = "tu_usuario/buscador-empleo-datos"
+   DATOS_TOKEN = "el token del paso 2"
+   ```
+
+4. En cuanto se publique, abre **Share** y limita la app a tu email. Si no, cualquiera con el enlace puede gastar tus búsquedas.
+
+Usa la app desde un solo sitio: tu copia local y la de Streamlit Cloud no se sincronizan entre sí.
+
 ## Comprobación de la Fase 1
 
 - [ ] La app arranca y muestra la barra lateral sin avisos de clave.
@@ -69,6 +87,7 @@ config.yaml                perfiles y fuentes
 empleo/ejecutar.py         orquestador de una búsqueda
 empleo/db.py               SQLite y regla de no sobrescritura
 empleo/enlaces.py          detecta las ofertas que ya no existen
+empleo/historial.py        copia de la base de datos en GitHub (solo en la nube)
 empleo/fuentes/            un fichero por fuente
 tests/                     pruebas con respuestas grabadas
 ```

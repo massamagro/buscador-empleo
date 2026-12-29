@@ -56,4 +56,5 @@ def cargar_config(ruta: str | Path | None = None) -> Config:
 def cargar_claves() -> dict[str, str]:
     """Lee las claves de .env (si existe) sin sobrescribir variables ya definidas."""
     load_dotenv(RAIZ / ".env", override=False)
-    return {"SERPAPI_KEY": os.environ.get("SERPAPI_KEY", "").strip()}
+    return {nombre: os.environ.get(nombre, "").strip()
+            for nombre in ("SERPAPI_KEY", "DATOS_REPO", "DATOS_TOKEN")}
