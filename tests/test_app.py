@@ -177,3 +177,18 @@ def test_una_aplicada_sigue_visible_aunque_caduque(tmp_path, monkeypatch):
         conn.execute("UPDATE ofertas SET caducada = 't'")
     app.selectbox[0].set_value("Aplicada").run()
     assert list(app.dataframe[0].value["titulo"]) == ["Puesto 2"]
+
+
+def test_las_repetidas_salen_una_vez_y_comparten_estado_y_notas(tmp_path, monkeypatch):
+    misma = {"titulo": "Growth", "empresa": "ACME"}
+    app = elegir(abrir_con_ofertas(tmp_path, monkeypatch, misma, {}, misma), 1)
+    assert sorted(app.dataframe[0].value["titulo"]) == ["Growth", "Puesto 2"]
+    assert app.metric[2].value == "3"  # guardadas: no se ha borrado ninguna
+    assert len(enlaces(app)) == 2
+
+    app.text_area[0].set_value("Llamar").run()
+    app.button(key="marcar-Descartada").click().run()
+    assert list(app.dataframe[0].value["titulo"]) == ["Puesto 2"]
+    with sqlite3.connect(tmp_path / "datos" / "empleo.db") as conn:
+        assert conn.execute("SELECT id, estado, notas FROM ofertas ORDER BY id").fetchall() == [
+            (1, "Descartada", "Llamar"), (2, "Sin revisar", ""), (3, "Descartada", "Llamar")]

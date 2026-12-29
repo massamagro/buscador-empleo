@@ -2,7 +2,7 @@
 
 Una oferta se guarda una sola vez. Las búsquedas posteriores solo anotan
 cuándo se vio por última vez: nunca tocan su contenido ni tus campos
-(estado y notas).
+(estado y notas). Solo la comprobación de enlaces puede cambiar los enlaces.
 """
 
 import json
@@ -47,6 +47,8 @@ CREATE TABLE IF NOT EXISTS ofertas (
     ejecucion_alta         INTEGER NOT NULL,
     ultima_ejecucion_vista INTEGER NOT NULL,
     caducada               TEXT NOT NULL DEFAULT '',  -- cuándo se vio que el enlace ya no existe
+    comprobada             TEXT NOT NULL DEFAULT '',  -- última revisión del enlace
+    url_final              TEXT NOT NULL DEFAULT '',  -- adónde redirige url, si es otra web
     -- Tuyos (ninguna búsqueda los toca)
     estado                 TEXT NOT NULL DEFAULT 'Sin revisar',
     notas                  TEXT NOT NULL DEFAULT '',
@@ -73,6 +75,8 @@ MIGRACIONES = {
                             "TEXT NOT NULL DEFAULT ''",
     "caducada": "ALTER TABLE ofertas ADD COLUMN caducada TEXT NOT NULL DEFAULT ''",
     "fecha_estado": "ALTER TABLE ofertas ADD COLUMN fecha_estado TEXT NOT NULL DEFAULT ''",
+    "comprobada": "ALTER TABLE ofertas ADD COLUMN comprobada TEXT NOT NULL DEFAULT ''",
+    "url_final": "ALTER TABLE ofertas ADD COLUMN url_final TEXT NOT NULL DEFAULT ''",
 }
 
 

@@ -8,6 +8,7 @@ import base64
 import hashlib
 import json
 import logging
+import re
 import time
 from datetime import date
 from pathlib import Path
@@ -31,6 +32,14 @@ AGREGADORES = (
     "buscojobs", "simplyhired", "empleoo", "jobtoday", "job today", "opcionempleo",
     "careerjet", "adzuna", "jobrapido", "jora", "mitula", "trovit", "neuvoo",
     "buscaycurra", "busca y curra", "jobgether", "mysmartpros", "univision",
+)
+# Plataformas donde las propias empresas reciben las candidaturas.
+PLATAFORMAS = (
+    "greenhouse.io", "lever.co", "myworkdayjobs.com", "teamtailor.com", "personio.com",
+    "personio.de", "personio.es", "smartrecruiters.com", "ashbyhq.com", "recruitee.com",
+    "workable.com", "bamboohr.com", "icims.com", "successfactors.com", "successfactors.eu",
+    "jobvite.com", "factorialhr.com", "factorialhr.es", "bizneo.com", "bizneohr.com",
+    "breezy.hr", "epreselec.com", "oraclecloud.com", "taleo.net",
 )
 SIN_RESULTADOS = "hasn't returned any results"
 
@@ -217,18 +226,46 @@ def es_agregador(portal: str, url: str) -> bool:
     return es_de_portal(portal, url, AGREGADORES)
 
 
+def es_web_de_empresa(empresa: str, url: str) -> bool:
+    """«Grupo Acme» coincide con acme.es, careers.acme.com y grupo-acme.com."""
+    partes = urlsplit(url).netloc.lower().split(":")[0].split(".")
+    if len(partes) > 2 and partes[-2] in ("com", "co", "org") and len(partes[-1]) == 2:
+        partes.pop()  # acme.com.es, acme.co.uk
+    if len(partes) < 2:
+        return False
+    nombre = partes[-2].replace("-", "")
+    palabras = re.findall(r"[a-z0-9]+", extensiones.normalizar(empresa))
+    completo = "".join(palabras)
+    return bool(completo) and (nombre == completo or len(nombre) >= 4 and nombre in palabras
+                               or len(completo) >= 4 and nombre.startswith(completo))
+
+
+def rango_enlace(empresa: str, portal: str, url: str) -> int:
+    """Cuanto menor, más directo: empresa, plataforma de selección, portal y agregador."""
+    try:
+        if es_agregador(portal, url):
+            return 3
+        if es_web_de_empresa(empresa, url):
+            return 0
+        host = urlsplit(url).netloc.lower()
+    except ValueError:  # enlace mal escrito
+        return 3
+    return 1 if any(host == p or host.endswith("." + p) for p in PLATAFORMAS) else 2
+
+
 def elegir_enlaces(r: dict) -> tuple[str, str, list[str]]:
     """Devuelve (portal, enlace principal, enlaces alternativos).
 
-    El principal es el primero que no es un agregador (web de la empresa, LinkedIn,
-    InfoJobs…); los agregadores quedan como alternativa. Sin opciones, el de Google.
+    El principal es el más directo: la web de la empresa, después las plataformas de
+    selección, los portales (LinkedIn, InfoJobs…) y por último los agregadores.
+    Sin opciones, el de Google.
     """
     opciones = [(o.get("title") or "", limpiar_url(o["link"]))
                 for o in r.get("apply_options") or [] if o.get("link")]
     via = (r.get("via") or "").removeprefix("via ").strip()
     if not opciones:
         return via, r.get("share_link") or "", []
-    ordenadas = sorted(opciones, key=lambda o: es_agregador(*o))  # estable: respeta el orden
+    ordenadas = sorted(opciones, key=lambda o: rango_enlace(r.get("company_name") or "", *o))
     portal, url = ordenadas[0]
     return portal or via, url, [u for _, u in ordenadas[1:4]]
 

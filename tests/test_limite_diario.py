@@ -10,6 +10,7 @@ from test_app import RAIZ
 from empleo import db
 from empleo.config import cargar_config
 from empleo.ejecutar import ejecutar_busqueda
+from empleo.enlaces import Comprobacion
 from empleo.fuentes import construir_fuentes
 from empleo.fuentes.google_empleos import GoogleEmpleos
 from empleo.modelo import Perfil
@@ -178,7 +179,7 @@ fuentes:
     monkeypatch.setenv("SERPAPI_KEY", "CLAVE")
     api = Api()
     monkeypatch.setattr(requests.Session, "get", lambda self, *a, **k: api.get(*a, **k))
-    monkeypatch.setattr("empleo.enlaces.ya_no_existe", lambda url: False)
+    monkeypatch.setattr("empleo.enlaces.comprobar", lambda url: Comprobacion(200, url))
 
     app = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=30).run()
     assert not app.sidebar.button[0].disabled

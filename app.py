@@ -15,6 +15,7 @@ import streamlit as st
 
 from empleo import db, historial
 from empleo.config import RAIZ, cargar_claves, cargar_config
+from empleo.duplicados import agrupar
 from empleo.ejecutar import ejecutar_busqueda, quedan_busquedas
 from empleo.enlaces import marcar_caducadas
 from empleo.fuentes import construir_fuentes
@@ -86,21 +87,23 @@ def elegir(id_oferta: int | None) -> None:
     st.session_state["version_tabla"] = st.session_state.get("version_tabla", 0) + 1
 
 
-def marcar(id_oferta: int, estado: str, siguiente: int) -> None:
-    """Guarda el estado y abre la oferta siguiente.
+def marcar(ids_oferta: list[int], estado: str, siguiente: int) -> None:
+    """Guarda el estado, también en las repetidas, y abre la oferta siguiente.
 
     Los botones se atienden en otro hilo, y SQLite no deja compartir la conexión: se abre otra.
     """
     with closing(db.conectar(config.ruta_bd)) as conexion:
-        db.cambiar_estado(conexion, id_oferta, estado)
+        for id_oferta in ids_oferta:
+            db.cambiar_estado(conexion, id_oferta, estado)
     st.session_state["sin_subir"] = True
     st.toast(f"Oferta guardada como «{estado}»")
     elegir(siguiente)
 
 
-def anotar(id_oferta: int, clave: str) -> None:
+def anotar(ids_oferta: list[int], clave: str) -> None:
     with closing(db.conectar(config.ruta_bd)) as conexion:
-        db.guardar_notas(conexion, id_oferta, st.session_state[clave])
+        for id_oferta in ids_oferta:
+            db.guardar_notas(conexion, id_oferta, st.session_state[clave])
     st.session_state["sin_subir"] = True
 
 
@@ -120,12 +123,13 @@ def mostrar_oferta(oferta: dict, ids: list[int]) -> None:
     st.text(" · ".join(d for d in datos if d))
     if oferta["fecha_publicacion"]:
         st.caption(f"Publicada: {literal(oferta['fecha_publicacion'])}")
+    if len(oferta["ids"]) > 1:
+        st.caption(f"Publicada {len(oferta['ids'])} veces: aquí tienes los enlaces de todas.")
     if oferta["caducada"]:
         st.caption("El enlace principal ya no existe.")
 
     # Los enlaces van antes de la descripción para no tener que bajar hasta el final.
-    enlaces = dict.fromkeys([oferta["url"], *oferta["enlaces_alternativos"].split("\n")])
-    validos = [(url, dominio(url)) for url in enlaces if dominio(url)]
+    validos = [(url, dominio(url)) for url in oferta["enlaces"] if dominio(url)]
     with st.container(horizontal=True):
         for i, (url, nombre) in enumerate(validos):
             st.link_button(f"Abrir en {nombre}", url, type="primary" if i == 0 else "secondary")
@@ -138,10 +142,10 @@ def mostrar_oferta(oferta: dict, ids: list[int]) -> None:
         for estado, etiqueta in BOTONES_ESTADO.items():
             actual = oferta["estado"] == estado
             st.button(etiqueta, key=f"marcar-{estado}", type="primary" if actual else "secondary",
-                      disabled=actual, on_click=marcar, args=(oferta["id"], estado, id_siguiente))
+                      disabled=actual, on_click=marcar, args=(oferta["ids"], estado, id_siguiente))
         if oferta["estado"] != "Sin revisar":
             st.button("Volver a sin revisar", key="marcar-Sin revisar", type="tertiary",
-                      on_click=marcar, args=(oferta["id"], "Sin revisar", id_siguiente))
+                      on_click=marcar, args=(oferta["ids"], "Sin revisar", id_siguiente))
     if oferta["fecha_estado"]:
         st.caption(f"{oferta['estado']} desde el {fecha_corta(oferta['fecha_estado'])}")
 
@@ -151,7 +155,7 @@ def mostrar_oferta(oferta: dict, ids: list[int]) -> None:
     clave_notas = f"notas-{oferta['id']}"
     st.session_state.setdefault(clave_notas, oferta["notas"])
     st.text_area("Notas", key=clave_notas, height=80, on_change=anotar,
-                 args=(oferta["id"], clave_notas))
+                 args=(oferta["ids"], clave_notas))
 
 
 # ---------- Barra lateral: lanzar la búsqueda ----------
@@ -214,22 +218,26 @@ with st.sidebar:
 # ---------- Zona principal: ofertas guardadas ----------
 st.title("Ofertas de empleo")
 
-ofertas = pd.DataFrame(db.listar_ofertas(conn))
-if ofertas.empty:
+guardadas = db.listar_ofertas(conn)
+if not guardadas:
     st.info("Aún no hay ofertas guardadas. Pulsa «Buscar ofertas» en la barra lateral.")
     st.stop()
 
 id_ultima = ultima["id"] if ultima else None
-ofertas["nueva"] = ofertas["ejecucion_alta"] == id_ultima
 excluidos = (config.fuentes.get("google_empleos") or {}).get("portales_excluidos") or []
-oculta = (ofertas["caducada"] != "") | ofertas["url"].map(
-    lambda url: es_de_portal("", url, excluidos))
+for guardada in guardadas:
+    guardada["oculta"] = bool(guardada["caducada"]) or es_de_portal(
+        "", guardada["url"], excluidos)
+ofertas = pd.DataFrame(agrupar(guardadas))
+ofertas["nueva"] = ofertas["ejecucion_alta"] == id_ultima
+oculta = ofertas["oculta"]
 oculta &= ofertas["estado"] != "Aplicada"  # lo que has solicitado no desaparece
 
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Nuevas en la última búsqueda", int((ofertas["nueva"] & ~oculta).sum()))
 c2.metric("Sin revisar", int(((ofertas["estado"] == "Sin revisar") & ~oculta).sum()))
-c3.metric("Ofertas guardadas", len(ofertas))
+c3.metric("Ofertas guardadas", len(guardadas),
+          help="Incluye las repetidas, que en la tabla salen una sola vez.")
 c4.metric("Última búsqueda",
           datetime.fromisoformat(ultima["fin"]).strftime("%d/%m %H:%M") if ultima else "—")
 
@@ -257,13 +265,10 @@ if texto:
     vista = vista[(vista["titulo"] + " " + vista["empresa"]).str.lower().str.contains(
         patron, regex=False)]
 
-def primera_alternativa(texto: str) -> str | None:
-    return texto.split("\n")[0] if texto else None
-
-
 vista = vista.assign(
     encontrada=vista["primera_vez_vista"].map(fecha_corta),
-    alternativa=vista["enlaces_alternativos"].map(primera_alternativa),
+    url=vista["enlaces"].map(lambda e: e[0] if e else None),
+    alternativa=vista["enlaces"].map(lambda e: e[1] if len(e) > 1 else None),
     modalidad=vista["modalidad"].replace("", "No indicada"),
 )
 ids = [int(i) for i in vista["id"]]

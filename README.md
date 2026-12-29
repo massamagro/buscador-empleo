@@ -51,7 +51,11 @@ Marca cada oferta como **Me interesa**, **Aplicada** o **Descartar** y añade no
 
 Cuando una versión nueva necesita cambiar la estructura de la base de datos, la app guarda antes una copia en `datos/copias/`.
 
-Al terminar cada búsqueda, la app comprueba los enlaces guardados y oculta las ofertas que ya no existen (el portal responde 404 o 410). No se borran: marca **Mostrar ocultas** para verlas. Algunos portales (Jooble, BeBee, Indeed…) no permiten comprobarlo y sus ofertas se siguen mostrando. Para ignorar un portal entero, añádelo a `portales_excluidos` en `config.yaml`.
+Cada oferta abre el enlace más directo que haya: la web de la empresa, una plataforma de selección, un portal o, si no queda otra, un agregador.
+
+Si la misma oferta (puesto, empresa y ubicación) aparece varias veces en 60 días, sale en una sola fila con todos sus enlaces. En la base de datos se conservan todas, y el estado y las notas se guardan en cada una.
+
+Al terminar cada búsqueda, la app comprueba los enlaces (cada oferta, cada 3 días) y oculta las que ya no existen (el portal responde 404 o 410), salvo que otro de sus enlaces siga funcionando. No se borran: marca **Mostrar ocultas** para verlas. Algunos portales (Jooble, BeBee, Indeed…) no permiten comprobarlo y sus ofertas se siguen mostrando. Para ignorar un portal entero, añádelo a `portales_excluidos` en `config.yaml`.
 
 Las ofertas se guardan en `datos/empleo.db`. No borres esa carpeta si quieres conservar el historial.
 
@@ -96,7 +100,8 @@ app.py                     interfaz Streamlit
 config.yaml                perfiles y fuentes
 empleo/ejecutar.py         orquestador de una búsqueda
 empleo/db.py               SQLite y regla de no sobrescritura
-empleo/enlaces.py          detecta las ofertas que ya no existen
+empleo/enlaces.py          detecta las ofertas que ya no existen y adónde llevan los enlaces
+empleo/duplicados.py       junta las ofertas repetidas en pantalla
 empleo/historial.py        copia de la base de datos en GitHub (solo en la nube)
 empleo/fuentes/            un fichero por fuente
 tests/                     pruebas con respuestas grabadas
