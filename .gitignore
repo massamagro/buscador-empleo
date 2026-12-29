@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+datos/*.db
+datos/copias/
+logs/
+datos/respuestas/
+.DS_Store
+.claude/

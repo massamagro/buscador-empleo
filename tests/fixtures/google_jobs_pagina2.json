@@ -1,0 +1,44 @@
+{
+  "search_metadata": {
+    "status": "Success"
+  },
+  "jobs_results": [
+    {
+      "title": "Responsable de Contenidos",
+      "company_name": "Gamma S.L.",
+      "location": "Madrid, España",
+      "via": "Lever",
+      "share_link": "https://www.google.com/search?ibp=htl;jobs&q=x&htidocid=CCCC3333cccc==&hl=es",
+      "extensions": [],
+      "detected_extensions": {
+        "posted_at": "hace 5 días",
+        "salary": "30.000–36.000 € al año"
+      },
+      "description": "Descripción de Responsable de Contenidos en Gamma S.L..",
+      "apply_options": [
+        {
+          "title": "Lever",
+          "link": "https://jobs.lever.co/gamma/abc?utm_campaign=google_jobs_apply&utm_source=google_jobs_apply&utm_medium=organic"
+        }
+      ],
+      "job_id": "eyJqb2JfdGl0bGUiOiAiUmVzcG9uc2FibGUgZGUgQ29udGVuaWRvcyIsICJjb21wYW55X25hbWUiOiAiR2FtbWEgUy5MLiIsICJhZGRyZXNzX2NpdHkiOiAiTWFkcmlkIiwgImh0aWRvY2lkIjogIkNDQ0MzMzMzY2NjYz09In0="
+    },
+    {
+      "title": "Especialista en Marketing Digital",
+      "company_name": "Agencia Alfa",
+      "location": "Madrid, España",
+      "via": "LinkedIn",
+      "share_link": "https://www.google.com/search?ibp=htl;jobs&q=x&htidocid=AAAA1111aaaa==&hl=es",
+      "extensions": [],
+      "detected_extensions": {},
+      "description": "Descripción de Especialista en Marketing Digital en Agencia Alfa.",
+      "apply_options": [
+        {
+          "title": "LinkedIn",
+          "link": "https://www.linkedin.com/jobs/view/1001?utm_campaign=google_jobs_apply&utm_source=google_jobs_apply&utm_medium=organic"
+        }
+      ],
+      "job_id": "eyJqb2JfdGl0bGUiOiAiRXNwZWNpYWxpc3RhIGVuIE1hcmtldGluZyBEaWdpdGFsIiwgImNvbXBhbnlfbmFtZSI6ICJBZ2VuY2lhIEFsZmEiLCAiYWRkcmVzc19jaXR5IjogIk1hZHJpZCIsICJodGlkb2NpZCI6ICJBQUFBMTExMWFhYWE9PSJ9"
+    }
+  ]
+}

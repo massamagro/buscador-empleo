@@ -1,0 +1,31 @@
+[
+  {
+    "id_externo": "demo-1",
+    "url": "https://example.com/ofertas/demo-1",
+    "titulo": "Especialista en marketing digital (DEMO)",
+    "empresa": "Empresa Ficticia Uno",
+    "ubicacion": "Madrid",
+    "modalidad": "Remoto",
+    "salario": "30.000-35.000 € al año",
+    "fecha_publicacion": "hace 2 días",
+    "portal": "Demo"
+  },
+  {
+    "id_externo": "demo-2",
+    "url": "https://example.com/ofertas/demo-2",
+    "titulo": "Content manager (DEMO)",
+    "empresa": "Empresa Ficticia Dos",
+    "ubicacion": "Madrid",
+    "fecha_publicacion": "hace 5 días",
+    "portal": "Demo"
+  },
+  {
+    "id_externo": "demo-3",
+    "url": "https://example.com/ofertas/demo-3",
+    "titulo": "Becario de marketing (DEMO)",
+    "empresa": "Empresa Ficticia Tres",
+    "ubicacion": "Madrid",
+    "fecha_publicacion": "hace 1 día",
+    "portal": "Demo"
+  }
+]

@@ -1,0 +1,119 @@
+# Configuración del buscador de empleo.
+# Las claves privadas NO van aquí, sino en el fichero .env.
+#
+# Cada perfil busca cada palabra clave por separado. Gasto en SerpApi por
+# ejecución = palabras clave × perfiles × páginas. Con 6 palabras, 2 perfiles
+# y 1 página son 12 búsquedas: unas 20 ejecuciones al mes con el plan gratuito
+# (250). Repetir la misma búsqueda en menos de 1 hora no gasta (caché de SerpApi).
+
+perfiles:
+  # Presencial o híbrido: solo en Valencia.
+  - nombre: Valencia (presencial o híbrido)
+    palabras_clave: &palabras
+      - marketing manager
+      - growth
+      - product marketing+
+      - técnico de marketing
+      - comunicaciones
+      - revenue
+    ubicacion: Valencia
+    # Desde dónde «busca» Google (nombre del catálogo de SerpApi).
+    ubicacion_google: Valencia,Valencian Community,Spain
+    # Descarta ofertas publicadas hace más de estos días (si Google indica la fecha).
+    antiguedad_max_dias: &antiguedad 30
+    # La oferta debe estar en alguno de estos lugares (palabra completa, sin
+    # importar tildes: «Valencia» no coincide con «Comunidad Valenciana»).
+    # Añade municipios si te interesa el área metropolitana (Paterna, Burjassot…).
+    ubicaciones_permitidas:
+      - Valencia
+    # El título debe contener al menos una de estas palabras (sin importar
+    # tildes ni mayúsculas). Evita resultados como «Líder IT» en la empresa
+    # «Bo Growth», que Google devuelve al buscar «growth».
+    titulo_debe_contener: &titulo
+      - marketing
+      - growth
+      - product
+      - producto
+      - comunicación
+      - comunicaciones
+      - revenue
+      - brand
+      - marca
+    excluir: &excluir
+      - prácticas
+      - becario
+      - becaria
+      - Venezuela   # Valencia (Carabobo)
+      - redes / comunicaciones   # sin tocar «técnico de redes sociales»
+      - ingeniero de redes
+      - telecomunicaciones
+
+  # Remoto: desde cualquier lugar, pero contratable desde España.
+  - nombre: Remoto (contratable desde España)
+    palabras_clave: *palabras
+    ubicacion: remoto
+    ubicacion_google: Spain
+    antiguedad_max_dias: *antiguedad
+    solo_remoto: true
+    # Remotas con sede en estos países: casi nunca contratan desde España.
+    ubicaciones_excluidas:
+      - Estados Unidos
+      - United States
+      - EE. UU.
+      - USA
+      - México
+      - Mexico
+      - Colombia
+      - Argentina
+      - Chile
+      - Perú
+      - Venezuela
+      - Ecuador
+      - Brasil
+      - Brazil
+      - Canadá
+      - Canada
+      - Reino Unido
+      - United Kingdom
+      - India
+      - Filipinas
+      - Philippines
+    titulo_debe_contener: *titulo
+    excluir: *excluir
+    # Se descartan las ofertas remotas restringidas a otros países. Es una
+    # aproximación: la puntuación con IA (Fase 5) lo valorará mejor.
+    descartar_si_descripcion_contiene:
+      - US only
+      - U.S. only
+      - USA only
+      - must be based in the US
+      - must be located in the US
+      - must reside in the US
+      - authorized to work in the United States
+      - UK only
+      - must be based in the UK
+      - right to work in the UK
+      - LATAM only
+      - solo residentes en México
+      - solo residentes en Colombia
+      - solo residentes en Argentina
+
+fuentes:
+  google_empleos:
+    activa: true
+    paginas: 1   # cada página: hasta 10 ofertas y 1 búsqueda de SerpApi
+    pais: es
+    idioma: es
+    # Portales que publican ofertas copiadas o que ya no existen: se ignoran sus
+    # enlaces, y la oferta entera si no está en ningún otro portal.
+    portales_excluidos:
+      - euspert
+
+  # Fuente de demostración: lee ofertas ficticias de un fichero local.
+  # Sirve para probar la app sin gastar búsquedas de SerpApi.
+  demo:
+    activa: false
+    fichero: datos/demo_ofertas.json
+
+# Carpeta de datos: base de datos SQLite y copias.
+datos: datos

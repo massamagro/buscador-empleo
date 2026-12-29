@@ -1,0 +1,50 @@
+{
+  "search_metadata": {
+    "status": "Success"
+  },
+  "jobs_results": [
+    {
+      "title": "Especialista en Marketing Digital",
+      "company_name": "Agencia Alfa",
+      "location": "Madrid, España",
+      "via": "LinkedIn",
+      "share_link": "https://www.google.com/search?ibp=htl;jobs&q=x&htidocid=AAAA1111aaaa==&hl=es",
+      "extensions": [],
+      "detected_extensions": {
+        "posted_at": "hace 2 días",
+        "schedule_type": "Jornada completa",
+        "work_from_home": true
+      },
+      "description": "Descripción de Especialista en Marketing Digital en Agencia Alfa.",
+      "apply_options": [
+        {
+          "title": "LinkedIn",
+          "link": "https://www.linkedin.com/jobs/view/1001?utm_campaign=google_jobs_apply&utm_source=google_jobs_apply&utm_medium=organic"
+        }
+      ],
+      "job_id": "eyJqb2JfdGl0bGUiOiAiRXNwZWNpYWxpc3RhIGVuIE1hcmtldGluZyBEaWdpdGFsIiwgImNvbXBhbnlfbmFtZSI6ICJBZ2VuY2lhIEFsZmEiLCAiYWRkcmVzc19jaXR5IjogIk1hZHJpZCIsICJodGlkb2NpZCI6ICJBQUFBMTExMWFhYWE9PSJ9"
+    },
+    {
+      "title": "Becario/a de Marketing",
+      "company_name": "Empresa Beta",
+      "location": "Madrid, España",
+      "via": "Infoempleo",
+      "share_link": "https://www.google.com/search?ibp=htl;jobs&q=x&htidocid=BBBB2222bbbb==&hl=es",
+      "extensions": [],
+      "detected_extensions": {
+        "posted_at": "hace 1 día"
+      },
+      "description": "Descripción de Becario/a de Marketing en Empresa Beta.",
+      "apply_options": [
+        {
+          "title": "Infoempleo",
+          "link": "https://www.infoempleo.com/ofertasdetrabajo/2002?utm_campaign=google_jobs_apply&utm_source=google_jobs_apply&utm_medium=organic"
+        }
+      ],
+      "job_id": "eyJqb2JfdGl0bGUiOiAiQmVjYXJpby9hIGRlIE1hcmtldGluZyIsICJjb21wYW55X25hbWUiOiAiRW1wcmVzYSBCZXRhIiwgImFkZHJlc3NfY2l0eSI6ICJNYWRyaWQiLCAiaHRpZG9jaWQiOiAiQkJCQjIyMjJiYmJiPT0ifQ=="
+    }
+  ],
+  "serpapi_pagination": {
+    "next_page_token": "TOKEN_P2"
+  }
+}
