@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 import requests
 
 from empleo.fuentes import extensiones
-from empleo.fuentes.base import FuenteError
+from empleo.fuentes.base import FuenteBloqueada, FuenteError, LimiteDiario
 from empleo.modelo import Oferta, Perfil
 
 log = logging.getLogger(__name__)
@@ -40,7 +40,7 @@ class GoogleEmpleos:
 
     def __init__(self, api_key: str, paginas: int = 2, pais: str = "es", idioma: str = "es",
                  session: requests.Session | None = None, timeout: int = 45, reintentos: int = 1,
-                 portales_excluidos: list[str] | None = None):
+                 portales_excluidos: list[str] | None = None, limite_diario: int | None = None):
         self.api_key = api_key
         self.paginas = max(1, paginas)
         self.pais = pais
@@ -49,7 +49,9 @@ class GoogleEmpleos:
         self.timeout = timeout
         self.reintentos = reintentos
         self.portales_excluidos = portales_excluidos or []
-        self.busquedas_hechas = 0  # para mostrar el gasto en la app
+        self.limite_diario = limite_diario  # peticiones al día; None = sin límite
+        self.reservar = None  # función que apunta una petición; False si no caben más hoy
+        self.devolver = None  # función que la descuenta si SerpApi la rechaza
         self.avisos: list[str] = []  # fallos parciales que no detienen la búsqueda
         self.progreso = None  # función opcional que recibe un texto por cada consulta
         self.carpeta_respuestas: Path | None = None  # si se indica, guarda la última respuesta
@@ -57,7 +59,7 @@ class GoogleEmpleos:
     def buscar(self, perfil: Perfil) -> list[Oferta]:
         """Busca cada palabra clave. Si una consulta falla, se anota y se sigue con la siguiente.
 
-        Solo se lanza error si fallan todas las consultas del perfil.
+        Solo se lanza error si fallan todas las consultas del perfil o si no se puede seguir.
         """
         ofertas: dict[str, Oferta] = {}
         fallos = []
@@ -68,11 +70,13 @@ class GoogleEmpleos:
             try:
                 for oferta in self._buscar_consulta(consulta, perfil.ubicacion_google):
                     ofertas.setdefault(oferta.id_externo, oferta)
+            except FuenteBloqueada:
+                raise
             except FuenteError as error:
                 log.warning("Consulta «%s» fallida: %s", consulta, error)
                 fallos.append(f"«{consulta}»: {error}")
         if fallos and len(fallos) == len(perfil.palabras_clave):
-            raise FuenteError("Fallaron todas las consultas. " + fallos[0])
+            raise FuenteError(fallos[0])
         self.avisos.extend(fallos)
         return list(ofertas.values())
 
@@ -86,7 +90,12 @@ class GoogleEmpleos:
                 params["location"] = ubicacion_google
             if token:
                 params["next_page_token"] = token
-            datos = self._pedir(params)
+            try:
+                datos = self._pedir(params)
+            except FuenteBloqueada:
+                if token:  # las páginas anteriores ya están: se aprovechan
+                    break
+                raise
             self._guardar_respuesta(consulta, datos)
             hoy = date.today()
             for r in datos.get("jobs_results") or []:
@@ -114,6 +123,11 @@ class GoogleEmpleos:
 
     def _pedir(self, params: dict) -> dict:
         for intento in range(self.reintentos + 1):
+            if self.reservar and not self.reservar():
+                if intento:
+                    raise FuenteError("SerpApi no respondió y hoy no quedan búsquedas "
+                                      "para reintentarlo")
+                raise LimiteDiario("Límite diario alcanzado")
             inicio = time.monotonic()
             try:
                 respuesta = self.session.get(URL_API, params=params, timeout=self.timeout)
@@ -127,13 +141,20 @@ class GoogleEmpleos:
                     raise FuenteError(f"No se pudo conectar con SerpApi ({tipo})") from None
         log.info("SerpApi «%s»: HTTP %s en %.1f s",
                  params["q"], respuesta.status_code, time.monotonic() - inicio)
-        self.busquedas_hechas += 1
+        rechazada = respuesta.status_code in (401, 403, 429)  # clave o límite de uso
+        if rechazada and self.devolver:
+            self.devolver()
         try:
             datos = respuesta.json()
         except ValueError:
+            if rechazada:
+                raise FuenteBloqueada(f"SerpApi rechazó la búsqueda "
+                                      f"(HTTP {respuesta.status_code})") from None
             raise FuenteError(f"SerpApi respondió con un formato inesperado "
                               f"(HTTP {respuesta.status_code})") from None
         mensaje = datos.get("error")
+        if rechazada:
+            raise FuenteBloqueada(f"SerpApi: {mensaje or f'HTTP {respuesta.status_code}'}")
         if mensaje:
             if SIN_RESULTADOS in mensaje:
                 return {}

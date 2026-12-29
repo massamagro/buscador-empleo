@@ -53,6 +53,17 @@ CREATE TABLE IF NOT EXISTS ofertas (
     fecha_estado           TEXT NOT NULL DEFAULT '',  -- cuándo elegiste el estado
     UNIQUE (fuente, id_externo)
 );
+
+-- Cada palabra clave buscada en cada perfil: para el límite diario y para rotarlas.
+CREATE TABLE IF NOT EXISTS consultas (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    momento    TEXT NOT NULL,
+    fuente     TEXT NOT NULL,
+    perfil     TEXT NOT NULL,
+    palabra    TEXT NOT NULL,
+    peticiones INTEGER NOT NULL DEFAULT 0,  -- con reintentos y páginas
+    completada INTEGER NOT NULL DEFAULT 0
+);
 """
 
 
@@ -75,11 +86,14 @@ def conectar(ruta: str | Path) -> sqlite3.Connection:
     ruta.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(ruta)
     conn.row_factory = sqlite3.Row
+    tablas = {fila["name"] for fila in conn.execute("SELECT name FROM sqlite_master")}
+    pendientes = []
+    if "ofertas" in tablas:
+        existentes = {fila["name"] for fila in conn.execute("PRAGMA table_info(ofertas)")}
+        pendientes = [s for columna, s in MIGRACIONES.items() if columna not in existentes]
+        if pendientes or "consultas" not in tablas:
+            _copiar(conn, ruta)
     conn.executescript(ESQUEMA)
-    existentes = {fila["name"] for fila in conn.execute("PRAGMA table_info(ofertas)")}
-    pendientes = [s for columna, s in MIGRACIONES.items() if columna not in existentes]
-    if pendientes:
-        _copiar(conn, ruta)
     for sentencia in pendientes:
         conn.execute(sentencia)
     conn.commit()
@@ -144,6 +158,55 @@ def guardar_oferta(conn, oferta, ejecucion_id: int, perfil: str, ahora: str) -> 
         (ahora, ejecucion_id, oferta.fuente, oferta.id_externo),
     )
     return False
+
+
+def peticiones_hoy(conn: sqlite3.Connection, fuente: str) -> int:
+    return conn.execute(
+        "SELECT COALESCE(SUM(peticiones), 0) FROM consultas "
+        "WHERE fuente = ? AND substr(momento, 1, 10) = ?", (fuente, ahora()[:10])
+    ).fetchone()[0]
+
+
+def ultimas_consultas(conn: sqlite3.Connection, fuente: str) -> dict[tuple[str, str], int]:
+    """Última consulta completada de cada (perfil, palabra). Un id mayor es más reciente."""
+    return {(f["perfil"], f["palabra"]): f["ultima"] for f in conn.execute(
+        "SELECT perfil, palabra, MAX(id) AS ultima FROM consultas "
+        "WHERE fuente = ? AND completada = 1 GROUP BY perfil, palabra", (fuente,))}
+
+
+def iniciar_consulta(conn: sqlite3.Connection, fuente: str, perfil: str, palabra: str) -> int:
+    cur = conn.execute(
+        "INSERT INTO consultas (momento, fuente, perfil, palabra) VALUES (?, ?, ?, ?)",
+        (ahora(), fuente, perfil, palabra))
+    conn.commit()
+    return cur.lastrowid
+
+
+def reservar_peticion(conn: sqlite3.Connection, consulta_id: int, limite: int | None) -> bool:
+    """Apunta una petición antes de enviarla. Devuelve False si ya no caben más hoy.
+
+    Se comprueba y se apunta en una sola sentencia, para que dos pestañas no pasen del límite.
+    """
+    cur = conn.execute(
+        """
+        UPDATE consultas SET peticiones = peticiones + 1
+        WHERE id = ? AND (? IS NULL OR ? > (
+            SELECT SUM(c.peticiones) FROM consultas c WHERE c.fuente = consultas.fuente
+            AND substr(c.momento, 1, 10) = substr(consultas.momento, 1, 10)))
+        """, (consulta_id, limite, limite))
+    conn.commit()
+    return cur.rowcount == 1
+
+
+def devolver_peticion(conn: sqlite3.Connection, consulta_id: int) -> None:
+    """La fuente rechazó la petición sin buscar: no cuenta como gastada."""
+    conn.execute("UPDATE consultas SET peticiones = peticiones - 1 WHERE id = ?", (consulta_id,))
+    conn.commit()
+
+
+def completar_consulta(conn: sqlite3.Connection, consulta_id: int) -> None:
+    conn.execute("UPDATE consultas SET completada = 1 WHERE id = ?", (consulta_id,))
+    conn.commit()
 
 
 def cambiar_estado(conn: sqlite3.Connection, id_oferta: int, estado: str) -> None:

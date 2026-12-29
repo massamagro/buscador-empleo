@@ -16,10 +16,11 @@ def oferta(**datos):
     return Oferta(**base)
 
 
-def test_config_real_tiene_las_seis_palabras_en_ambos_perfiles():
+def test_config_real_tiene_las_diez_palabras_en_ambos_perfiles():
     valencia, remoto = perfiles()
     esperadas = ["marketing manager", "growth", "product marketing+", "técnico de marketing",
-                 "comunicaciones", "revenue"]
+                 "comunicaciones", "revenue", "content manager", "SEO", "CRM marketing",
+                 "communications manager"]
     assert valencia.palabras_clave == esperadas
     assert remoto.palabras_clave == esperadas
 

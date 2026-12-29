@@ -6,6 +6,7 @@ Arranque:  uv run streamlit run app.py
 import logging
 import re
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -14,7 +15,7 @@ import streamlit as st
 
 from empleo import db, historial
 from empleo.config import RAIZ, cargar_claves, cargar_config
-from empleo.ejecutar import ejecutar_busqueda
+from empleo.ejecutar import ejecutar_busqueda, quedan_busquedas
 from empleo.enlaces import marcar_caducadas
 from empleo.fuentes import construir_fuentes
 from empleo.fuentes.google_empleos import es_de_portal
@@ -162,9 +163,9 @@ with st.sidebar:
     for aviso in avisos:
         st.warning(aviso)
 
-    puede_buscar = bool(fuentes and config.perfiles)
+    puede_buscar = bool(config.perfiles) and any(quedan_busquedas(conn, f) for f in fuentes)
     if st.button("Buscar ofertas", type="primary", disabled=not puede_buscar,
-                 width="stretch"):
+                 width="stretch") and puede_buscar:
         with st.status("Buscando ofertas…", expanded=True) as estado:
             _, resumen = ejecutar_busqueda(conn, config.perfiles, fuentes, progreso=st.write)
             st.write("Comprobando qué ofertas siguen publicadas…")
@@ -180,9 +181,14 @@ with st.sidebar:
         except historial.HistorialError as error:
             st.error(f"Las ofertas nuevas no se han copiado a GitHub: {error}. Se perderán si "
                      "la app se reinicia; vuelve a buscar para reintentarlo.")
-        gastadas = sum(getattr(f, "busquedas_hechas", 0) for f in fuentes)
-        if gastadas:
-            st.session_state["busquedas_serpapi"] = gastadas
+
+    for fuente in fuentes:
+        if getattr(fuente, "limite_diario", None) is not None:
+            usadas = db.peticiones_hoy(conn, fuente.nombre)
+            st.caption(f"{usadas} de {fuente.limite_diario} búsquedas de SerpApi usadas hoy")
+            if not quedan_busquedas(conn, fuente):
+                st.info("Has usado las búsquedas de hoy. Podrás volver a buscar mañana, "
+                        "a partir de las 00:00 (hora de España).")
 
     if claves["DATOS_REPO"]:  # solo en la nube: en local ya está todo en el disco
         if st.button("Guardar estados y notas en GitHub", width="stretch"):
@@ -204,8 +210,6 @@ with st.sidebar:
                 st.warning(f"{etiqueta}, consultas con problemas: {r['error']}")
             st.write(f"**{etiqueta}**: {r['encontradas']} encontradas, {r['nuevas']} nuevas, "
                      f"{r['descartadas']} descartadas por tus filtros")
-        if "busquedas_serpapi" in st.session_state:
-            st.caption(f"Búsquedas de SerpApi gastadas: {st.session_state['busquedas_serpapi']}")
 
 # ---------- Zona principal: ofertas guardadas ----------
 st.title("Ofertas de empleo")
@@ -226,7 +230,8 @@ c1, c2, c3, c4 = st.columns(4)
 c1.metric("Nuevas en la última búsqueda", int((ofertas["nueva"] & ~oculta).sum()))
 c2.metric("Sin revisar", int(((ofertas["estado"] == "Sin revisar") & ~oculta).sum()))
 c3.metric("Ofertas guardadas", len(ofertas))
-c4.metric("Última búsqueda", fecha_corta(ultima["fin"]) if ultima else "—")
+c4.metric("Última búsqueda",
+          datetime.fromisoformat(ultima["fin"]).strftime("%d/%m %H:%M") if ultima else "—")
 
 f1, f2, f3, f4 = st.columns([3, 3, 4, 4])
 solo_nuevas = f1.checkbox("Solo nuevas", value=False)

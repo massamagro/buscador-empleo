@@ -46,7 +46,7 @@ def test_lee_dos_paginas_sin_duplicar():
     ofertas = fuente.buscar(PERFIL)
 
     assert len(ofertas) == 3  # 4 resultados, uno repetido
-    assert fuente.busquedas_hechas == 2
+    assert len(sesion.peticiones) == 2
     assert sesion.peticiones[0]["q"] == "marketing digital Madrid"
     assert sesion.peticiones[0]["gl"] == "es"
     assert sesion.peticiones[1]["next_page_token"] == "TOKEN_P2"

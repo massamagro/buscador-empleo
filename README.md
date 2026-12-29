@@ -33,6 +33,8 @@ Herramienta personal que, al pulsar **Buscar ofertas**, consulta las fuentes con
 
 3. Revisa `config.yaml`: ya trae tus dos perfiles (Valencia presencial o híbrido, y remoto contratable desde España). Cada palabra clave × perfil × página gasta 1 búsqueda de SerpApi.
 
+La app gasta como máximo 8 búsquedas al día (`limite_diario`), para que las 250 del plan gratuito duren todo el mes. Con 10 palabras y 2 perfiles, cada combinación se repite cada 2 o 3 días, empezando por las que llevan más tiempo sin buscarse. Los reintentos cuentan. El límite se guarda en la base de datos: si usas la misma clave en otra copia de la app, cada una lleva su propia cuenta.
+
 ¿Quieres probar sin gastar búsquedas? En `config.yaml` pon `demo: activa: true` y `google_empleos: activa: false`.
 
 ## Uso

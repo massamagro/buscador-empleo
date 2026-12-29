@@ -18,6 +18,8 @@ def construir_fuentes(config, claves: dict) -> tuple[list, list[str]]:
                 pais=ge.get("pais", "es"),
                 idioma=ge.get("idioma", "es"),
                 portales_excluidos=ge.get("portales_excluidos"),
+                limite_diario=(int(ge["limite_diario"])
+                               if ge.get("limite_diario") is not None else None),
             )
             # Última respuesta de cada consulta, para revisar qué devuelve Google.
             fuente.carpeta_respuestas = config.carpeta_datos / "respuestas"

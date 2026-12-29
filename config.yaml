@@ -1,10 +1,10 @@
 # Configuración del buscador de empleo.
 # Las claves privadas NO van aquí, sino en el fichero .env.
 #
-# Cada perfil busca cada palabra clave por separado. Gasto en SerpApi por
-# ejecución = palabras clave × perfiles × páginas. Con 6 palabras, 2 perfiles
-# y 1 página son 12 búsquedas: unas 20 ejecuciones al mes con el plan gratuito
-# (250). Repetir la misma búsqueda en menos de 1 hora no gasta (caché de SerpApi).
+# Cada perfil busca cada palabra clave por separado y cada una gasta 1 búsqueda
+# de SerpApi por página. Con 10 palabras y 2 perfiles son 20: como el plan
+# gratuito da 250 al mes, `limite_diario` las reparte entre varios días,
+# empezando siempre por las que llevan más tiempo sin buscarse.
 
 perfiles:
   # Presencial o híbrido: solo en Valencia.
@@ -16,6 +16,10 @@ perfiles:
       - técnico de marketing
       - comunicaciones
       - revenue
+      - content manager
+      - SEO
+      - CRM marketing
+      - communications manager
     ubicacion: Valencia
     # Desde dónde «busca» Google (nombre del catálogo de SerpApi).
     ubicacion_google: Valencia,Valencian Community,Spain
@@ -110,6 +114,7 @@ perfiles:
 fuentes:
   google_empleos:
     activa: true
+    limite_diario: 8   # 8 × 31 días = 248 búsquedas. Bórralo para no tener límite
     paginas: 1   # cada página: hasta 10 ofertas y 1 búsqueda de SerpApi
     pais: es
     idioma: es
