@@ -24,11 +24,17 @@ Herramienta personal que, al pulsar **Buscar ofertas**, consulta las fuentes con
 ## Configuración
 
 1. Crea una cuenta gratuita en [SerpApi](https://serpapi.com/users/sign_up) (250 búsquedas al mes) y copia tu clave.
-2. Copia `.env.example` como `.env` y pega la clave:
+2. Crea un fichero `.env` en la carpeta del proyecto:
 
    ```bash
-   cp .env.example .env
+   touch .env
    open -e .env
+   ```
+
+   Escribe esta línea con tu clave y guarda:
+
+   ```text
+   SERPAPI_KEY=tu_clave
    ```
 
 3. Revisa `config.yaml`: ya trae tus dos perfiles (Valencia presencial o híbrido, y remoto contratable desde España). Cada palabra clave × perfil × página gasta 1 búsqueda de SerpApi.
