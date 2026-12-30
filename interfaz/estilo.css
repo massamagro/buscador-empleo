@@ -83,7 +83,7 @@
 .st-key-pregunta { background: var(--app-tinte); border-radius: 8px; padding: 10px 14px; }
 .st-key-cuerpo > * { flex-shrink: 0; }
 [data-testid="stLayoutWrapper"]:has(> .st-key-cuerpo) { flex: 1 1 0; min-height: 0; height: auto; }
-.st-key-cuerpo { height: 100%; overflow: auto; padding: 26px var(--app-margen) 210px; }
+.st-key-cuerpo { height: 100%; overflow: auto; padding: 26px var(--app-margen) 246px; }
 .st-key-columnas { gap: 36px 64px; align-items: flex-start; }
 [data-testid="stLayoutWrapper"]:has(> .st-key-descripcion) { flex: 0 1 680px; min-width: min(100%, 420px); }
 [data-testid="stLayoutWrapper"]:has(> .st-key-lado) { flex: 1 1 260px; max-width: 380px; }
@@ -98,13 +98,14 @@
 .st-key-aviso { background: var(--app-tinta); color: #fff; border-radius: 8px; padding: 8px 18px; box-shadow: 0 6px 24px #0003; }
 .st-key-aviso button, .st-key-aviso kbd { color: #fff !important; opacity: 1; }
 
-/* Ben, siempre abajo a la derecha. Los clics lo atraviesan. */
-[data-testid="stLayoutWrapper"]:has(> .st-key-ben) { position: fixed; z-index: 90; right: 24px; bottom: 24px; width: 96px; pointer-events: none; }
+/* Ben, siempre abajo a la derecha, por encima del botón «Manage app» que el dueño ve en
+   Streamlit Cloud. Los clics lo atraviesan. */
+[data-testid="stLayoutWrapper"]:has(> .st-key-ben) { position: fixed; z-index: 90; right: 24px; bottom: 60px; width: 96px; pointer-events: none; }
 .st-key-ben img { display: block; width: 100%; border-radius: 12px; box-shadow: 0 4px 16px #0003; }
 
 /* Ventanas pequeñas: la lista encima de la oferta */
 @media (max-width: 860px) {
-  [data-testid="stLayoutWrapper"]:has(> .st-key-ben) { width: 64px; right: 12px; bottom: 12px; }
+  [data-testid="stLayoutWrapper"]:has(> .st-key-ben) { width: 64px; right: 12px; bottom: 60px; }
   :root { --app-margen: 20px; }
   .st-key-barra { padding: 12px 20px 0; row-gap: 6px; }
   .st-key-barra > :nth-child(2) { order: 3; flex-basis: 100%; }
