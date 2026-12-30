@@ -54,6 +54,8 @@ configurar_log()
 
 st.set_page_config(page_title="Buscador de empleo", layout="wide")
 st.html(RAIZ / "interfaz" / "estilo.css")
+with st.container(key="ben"):  # siempre a la vista, abajo a la derecha
+    st.image(RAIZ / "interfaz" / "ben.gif", width="stretch")
 
 
 def componente(nombre: str, html: str):
